@@ -2,7 +2,6 @@
 
 # ParkSpot
 
-<img src="docs/screenshots/map.webp" alt="Pantalla del mapa de ParkSpot en modo oscuro" width="250" align="right"/>
 
 **Guarda dónde aparcaste, encuéntralo al instante y olvídate de dar vueltas.**
 
