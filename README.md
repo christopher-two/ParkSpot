@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="docs/banner.svg" alt="ParkSpot — Tu coche siempre localizado" width="100%"/>
-
 # ParkSpot
+
+<img src="docs/screenshots/map.webp" alt="Pantalla del mapa de ParkSpot en modo oscuro" width="250" align="right"/>
 
 **Guarda dónde aparcaste, encuéntralo al instante y olvídate de dar vueltas.**
 
@@ -41,10 +41,20 @@ La APK firmada de la versión final está disponible en
 
 ## Interfaz
 
+Capturas reales de la app tomadas desde un emulador Android:
+
 <div align="center">
-
-<img src="docs/ui-showcase.svg" alt="Muestra de la interfaz de ParkSpot: mapa, guardar spot, historial y widgets" width="100%"/>
-
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/map.webp" width="220" alt="Mapa con aparcamiento activo y temporizador"/><br/><sub><b>Mapa</b> · marcador activo, clustering y timer</sub></td>
+    <td align="center"><img src="docs/screenshots/save-spot.webp" width="220" alt="Hoja para guardar un aparcamiento con nota, fotos y tiempo límite"/><br/><sub><b>Guardar aparcamiento</b> · nota, fotos y tiempo límite</sub></td>
+    <td align="center"><img src="docs/screenshots/history.webp" width="220" alt="Historial con búsqueda, filtros y tarjeta de aparcamiento"/><br/><sub><b>Historial</b> · búsqueda, filtros y estado</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/detail.webp" width="220" alt="Detalle de aparcamiento con cuenta atrás, ubicación y nota"/><br/><sub><b>Detalle</b> · cuenta atrás, ubicación y nota</sub></td>
+    <td align="center"><img src="docs/screenshots/onboarding.webp" width="220" alt="Onboarding de bienvenida a ParkSpot"/><br/><sub><b>Onboarding</b> · bienvenida y guía inicial</sub></td>
+  </tr>
+</table>
 </div>
 
 ParkSpot está construido con **Material 3 Expressive** de principio a fin:
