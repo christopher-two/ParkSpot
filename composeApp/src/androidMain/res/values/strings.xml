@@ -9,6 +9,7 @@
 
     <string name="widget_timer_title">Aparcamiento activo</string>
     <string name="widget_timer_open">Ver</string>
+    <string name="widget_timer_detail">Ver detalle</string>
 
     <string name="widget_map_title">Tu coche está aquí</string>
     <string name="widget_map_open">Abrir mapa</string>

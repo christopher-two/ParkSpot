@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_surface">#FFFFF1ED</color>
+    <color name="widget_on_surface">#FF522616</color>
+    <color name="widget_on_surface_variant">#FF88513E</color>
+    <color name="widget_primary">#FF9D4336</color>
+    <color name="widget_on_primary">#FFFFF7F6</color>
+    <color name="widget_primary_container">#FFFFAC9F</color>
+    <color name="widget_on_primary_container">#FF6F2118</color>
+    <color name="widget_secondary_container">#FFC4EBFF</color>
+    <color name="widget_on_secondary_container">#FF325868</color>
+    <color name="widget_tertiary_container">#FF5BD5FA</color>
+    <color name="widget_on_tertiary_container">#FF004757</color>
+    <color name="widget_surface_container_high">#FFFFE2D9</color>
+    <color name="widget_error">#FFAC3149</color>
+    <color name="widget_ripple">#1F522616</color>
+    <color name="widget_ripple_on_primary">#33FFF7F6</color>
+    <color name="widget_map_surface">#FF0C0C0C</color>
+    <color name="widget_map_attribution_bg">#B30C0C0C</color>
+    <color name="widget_map_on_surface">#FFFFF1ED</color>
+</resources>

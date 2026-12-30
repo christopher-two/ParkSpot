@@ -85,8 +85,11 @@ class ParkSpotWidgetProvider : AppWidgetProvider() {
             if (ids.isEmpty()) return
             val state = ParkSpotWidgetStore.read(context)
             if (state == null) {
-                val quick = buildQuickWidget(context)
-                ids.forEach { manager.updateAppWidget(it, quick) }
+                ids.forEach { widgetId ->
+                    val options = manager.getAppWidgetOptions(widgetId)
+                    val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+                    manager.updateAppWidget(widgetId, buildQuickWidget(context, minWidth))
+                }
                 cancelRefreshAlarm(context)
                 return
             }
@@ -97,8 +100,9 @@ class ParkSpotWidgetProvider : AppWidgetProvider() {
                 val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
                 val views = when {
                     minWidth >= 250 && minHeight >= 100 -> buildMapWidget(context, state)
-                    minHeight < 90 -> buildCompactWidget(context, state)
-                    else -> buildTimerWidget(context, state)
+                    minHeight >= 180 && minWidth >= 180 -> buildTimerWidget(context, state)
+                    minWidth >= 300 -> buildCompactWidget(context, state, narrow = false)
+                    else -> buildCompactWidget(context, state, narrow = true)
                 }
                 manager.updateAppWidget(widgetId, views)
             }
@@ -107,19 +111,33 @@ class ParkSpotWidgetProvider : AppWidgetProvider() {
             ParkSpotWidgetMapGenerator.request(context, state)
         }
 
-        private fun buildQuickWidget(context: Context): RemoteViews {
-            val views = RemoteViews(context.packageName, R.layout.parkspot_widget_quick)
+        private fun buildQuickWidget(context: Context, widthDp: Int): RemoteViews {
+            val wide = widthDp >= 300
+            val layout = if (wide) {
+                R.layout.parkspot_widget_quick
+            } else {
+                R.layout.parkspot_widget_quick_narrow
+            }
+            val views = RemoteViews(context.packageName, layout)
             val pendingIntent = startParkingPendingIntent(context)
             views.setOnClickPendingIntent(R.id.widget_root, pendingIntent)
-            views.setOnClickPendingIntent(R.id.widget_action, pendingIntent)
+            if (wide) {
+                views.setOnClickPendingIntent(R.id.widget_action, pendingIntent)
+            }
             return views
         }
 
         private fun buildCompactWidget(
             context: Context,
             state: ParkSpotWidgetState,
+            narrow: Boolean,
         ): RemoteViews {
-            val views = RemoteViews(context.packageName, R.layout.parkspot_widget_compact)
+            val layout = if (narrow) {
+                R.layout.parkspot_widget_compact_narrow
+            } else {
+                R.layout.parkspot_widget_compact
+            }
+            val views = RemoteViews(context.packageName, layout)
             val detailIntent = openDetailPendingIntent(context, state.ticketId)
             views.setOnClickPendingIntent(R.id.widget_root, detailIntent)
             views.setOnClickPendingIntent(R.id.widget_open, detailIntent)
@@ -254,23 +272,38 @@ class ParkSpotWidgetProvider : AppWidgetProvider() {
             val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bitmap)
             val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-            canvas.drawColor(android.graphics.Color.parseColor("#F1ECE6"))
+            canvas.drawColor(android.graphics.Color.parseColor("#0C0C0C"))
+
+            paint.style = Paint.Style.FILL
+            paint.color = android.graphics.Color.parseColor("#17110F")
+            canvas.drawRect(20f, 20f, 160f, 70f, paint)
+            canvas.drawRect(250f, 120f, 420f, 190f, paint)
+            canvas.drawRect(490f, 30f, 620f, 110f, paint)
 
             paint.style = Paint.Style.STROKE
-            paint.color = android.graphics.Color.WHITE
-            paint.strokeWidth = 26f
+            paint.color = android.graphics.Color.parseColor("#2A2A2A")
+            paint.strokeWidth = 22f
             canvas.drawLine(0f, 78f, width.toFloat(), 112f, paint)
             canvas.drawLine(0f, 175f, width.toFloat(), 150f, paint)
             canvas.drawLine(180f, 0f, 220f, height.toFloat(), paint)
             canvas.drawLine(430f, 0f, 470f, height.toFloat(), paint)
+            paint.color = android.graphics.Color.parseColor("#3A3A3A")
+            paint.strokeWidth = 10f
+            canvas.drawLine(0f, 78f, width.toFloat(), 112f, paint)
+            canvas.drawLine(180f, 0f, 220f, height.toFloat(), paint)
 
             paint.style = Paint.Style.FILL
-            paint.color = android.graphics.Color.parseColor("#FF6D00")
+            paint.color = android.graphics.Color.parseColor("#FFB0A3")
             canvas.drawCircle(width / 2f, height / 2f, 34f, paint)
-            paint.color = android.graphics.Color.WHITE
+            paint.color = android.graphics.Color.parseColor("#2B130A")
             canvas.drawCircle(width / 2f, height / 2f, 15f, paint)
+            paint.color = android.graphics.Color.parseColor("#FFF1ED")
+            paint.strokeWidth = 7f
+            paint.style = Paint.Style.STROKE
+            canvas.drawCircle(width / 2f, height / 2f, 34f, paint)
+            paint.style = Paint.Style.FILL
 
-            paint.color = android.graphics.Color.parseColor("#6B625C")
+            paint.color = android.graphics.Color.parseColor("#D49F8D")
             paint.textSize = 22f
             paint.textAlign = Paint.Align.CENTER
             val text = context.getString(R.string.widget_map_hint)

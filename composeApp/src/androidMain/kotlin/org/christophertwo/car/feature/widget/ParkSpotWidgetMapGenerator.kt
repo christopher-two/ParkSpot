@@ -140,9 +140,9 @@ internal object ParkSpotWidgetMapGenerator {
         )
         CircleLayer(id = "parkspot-widget-car", source = carSource) {
             radius = const(13.dp)
-            color = const(Color(0xFFFF6D00))
+            color = const(Color(0xFFFFB0A3))
             strokeWidth = const(3.dp)
-            strokeColor = const(Color.White)
+            strokeColor = const(Color(0xFFFFF1ED))
         }
 
         if (userLat != null && userLon != null) {
@@ -151,9 +151,9 @@ internal object ParkSpotWidgetMapGenerator {
             )
             CircleLayer(id = "parkspot-widget-user", source = userSource) {
                 radius = const(7.dp)
-                color = const(Color(0xFF1E88E5))
+                color = const(Color(0xFF5BD5FA))
                 strokeWidth = const(2.dp)
-                strokeColor = const(Color.White)
+                strokeColor = const(Color(0xFFFFF1ED))
             }
         }
     }
