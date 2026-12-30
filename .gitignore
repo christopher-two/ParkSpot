@@ -19,3 +19,8 @@ captures
 node_modules/
 
 *.bundle
+
+# Local signing material
+*.jks
+*.keystore
+keystore.properties

@@ -1,106 +1,185 @@
-# CarLocate (ParkSpot)
+<div align="center">
 
-CarLocate es una app Kotlin Multiplatform para guardar la ubicacion de tu auto estacionado, consultar historial de lugares guardados y abrir el detalle de cada ticket.
+<img src="docs/banner.svg" alt="ParkSpot — Tu coche siempre localizado" width="100%"/>
 
-## Que hace el proyecto
+# ParkSpot
 
-- Onboarding inicial para configurar el flujo de uso.
-- Seleccion y guardado de ubicaciones de estacionamiento.
-- Historial de lugares guardados con pantalla de detalle.
-- Mapa multiplataforma con MapLibre Compose (Android e iOS) usando el estilo gratuito Liberty de OpenFreeMap.
-- Timer de ticket de parking con notificaciones.
+**Guarda dónde aparcaste, encuéntralo al instante y olvídate de dar vueltas.**
 
-## Timer y notificaciones de parking
+[![Estado](https://img.shields.io/badge/estado-finalizado%20%C2%B7%20sin%20actualizaciones-9D4336?style=for-the-badge)](#estado-del-proyecto)
+[![Versión](https://img.shields.io/badge/versi%C3%B3n-1.0.0-5BD5FA?style=for-the-badge)](#descarga)
+[![Licencia](https://img.shields.io/badge/licencia-MIT-FFAC9F?style=for-the-badge)](LICENSE)
 
-### Flujo funcional
+[![Android](https://img.shields.io/badge/Android-API%2024%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](https://github.com/christopher-two/ParkSpot/releases/latest)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.5-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org/)
+[![Compose](https://img.shields.io/badge/Compose%20Multiplatform-1.13-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white)](https://www.jetbrains.com/compose-multiplatform/)
+[![Material 3 Expressive](https://img.shields.io/badge/Material%203-Expressive-9D4336?style=flat-square)](https://m3.material.io/)
+[![MapLibre](https://img.shields.io/badge/MapLibre-Compose-295DAA?style=flat-square)](https://maplibre.org/)
 
-1. El usuario crea un spot desde la pantalla de mapa (`Car`) y puede definir `parkUntil`.
-2. Si hay `parkUntil`, se solicita permiso de notificaciones en Android (`POST_NOTIFICATIONS`).
-3. Al guardar, se inicia un timer nativo sin depender de abrir `ParkingDetail`.
-4. El timer sigue activo con `Foreground Service` mientras haya tiempo restante.
+
+## Estado del proyecto
+
+> **Proyecto finalizado.** ParkSpot ha completado su desarrollo con la versión
+> **1.0.0**. Este repositorio es un archivo de la versión final y **no recibirá
+> más actualizaciones, nuevas funcionalidades ni mantenimiento activo**.
+> El código queda disponible bajo licencia MIT para consulta, estudio y forks.
+
+</div>
+
+## Descarga
+
+La APK firmada de la versión final está disponible en
+**[GitHub Releases](https://github.com/christopher-two/ParkSpot/releases/latest)**:
+
+- **Archivo:** `ParkSpot-v1.0.0.apk`
+- **Android mínimo:** 7.0 (API 24)
+- **Firma:** compilada y firmada localmente, sin GitHub Actions
+
+> Al instalar una APK fuera de Play Store, Android pedirá permitir la
+> instalación de aplicaciones desconocidas para el navegador o gestor de
+> archivos utilizado.
+
+## Interfaz
+
+<div align="center">
+
+<img src="docs/ui-showcase.svg" alt="Muestra de la interfaz de ParkSpot: mapa, guardar spot, historial y widgets" width="100%"/>
+
+</div>
+
+ParkSpot está construido con **Material 3 Expressive** de principio a fin:
+
+| | |
+| --- | --- |
+| **Paleta dinámica Expressive** | Tema generado con MaterialKolor a partir de `#C20000`, con superficies tonales cálidas, acentos coral y cian, y soporte de modo claro/oscuro. |
+| **Superficies filled** | Tarjetas y secciones tonales sin bordes ni estilos outline; bordes redondeados `largeIncreased` y contenedores `surfaceContainer*`. |
+| **Formas y botones** | Badges con formas cookie, botones pill con `ButtonDefaults.shapes()`, `ButtonGroup` para filtros y presets de tiempo, y `LoadingIndicator` Expressive. |
+| **Mapa oscuro** | Mapa MapLibre con estilo oscuro de OpenFreeMap, clustering de aparcamientos recientes y marcadores de activos sin fondo para mayor precisión. |
+| **Widgets adaptativos** | Widgets Android que cambian entre acción rápida, timer compacto, timer grande y vista de mapa, con paleta y tipografía de la app. |
+| **Feedback nativo** | Animaciones Expressive, haptics visuales mediante estados filled/tonales, snackbars y estados vacíos cuidados. |
+
+## Características
+
+- **Guardar aparcamientos** con ubicación GPS o punto ajustado en el mapa.
+- **Notas y fotos** para recordar detalles del lugar.
+- **Tiempo límite** con selector de hora y notificaciones de aviso.
+- **Historial** con búsqueda, filtros (todos, activos, pasados), detalle y borrado.
+- **Detalle completo** con mapa de ubicación, cuenta atrás en vivo, fotos con zoom,
+  edición del timer y opción de reutilizar o finalizar el aparcamiento.
+- **Mapa con clustering** de aparcamientos recientes y prioridad visual para el activo.
+- **Widgets Android** con contador en vivo, vista previa del mapa y accesos directos.
+- **Notificaciones con deep links** que abren el ticket correspondiente.
+- **100 % local**: sin cuentas, sin backend y sin compartir datos con la nube.
+
+## Stack tecnológico
+
+| Área | Tecnología |
+| --- | --- |
+| Lenguaje y UI | Kotlin Multiplatform + Compose Multiplatform |
+| Diseño | Material 3 Expressive + MaterialKolor + Material Shapes |
+| Arquitectura | MVI + Clean Architecture por features |
+| Inyección de dependencias | Koin |
+| Persistencia | Room + DataStore Preferences |
+| Mapas | MapLibre Compose + OpenFreeMap |
+| Iconos | Material Icons de Composables |
+| Imágenes | Coil 3 |
+| Notificaciones | Foreground Service y AlarmManager en Android; UNUserNotificationCenter en iOS |
+| Widgets | RemoteViews + snapshot MapLibre en Android |
+
+## Arquitectura
+
+El proyecto está dividido por features y capas:
+
+```text
+feature/
+├── car/
+│   ├── data/repository/
+│   ├── domain/{model,repository,usecase}/
+│   └── presentation/car/{state,intent,effect,components}/
+├── parking/
+│   ├── data/{local/room,repository,notification,widget}/
+│   ├── domain/{model,repository,service,usecase}/
+│   └── presentation/detail/{state,intent,effect,components}/
+├── onboarding/
+│   ├── data/{local/datastore,repository}/
+│   ├── domain/{repository,usecase}/
+│   └── presentation/onboarding/{state,intent,effect,model,components}/
+├── history/presentation/history/{state,intent,effect,components}/
+└── home/presentation/home/{state,intent,effect,components}/
+```
+
+- **MVI:** cada pantalla tiene `Screen`, `ViewModel`, `State`, `Intent`, `Effect`
+  y componentes separados uno por archivo.
+- **Clean Architecture:** repositorios con interfaz en `domain` e implementación
+  en `data`; los ViewModels solo dependen de casos de uso.
+- **Core:** navegación, coordinadores, deep links, tema, formato y utilidades
+  compartidas viven en `core/`.
+- **Calidad:** una clase/interfaz/objeto por archivo, componentes en `components`
+  y separación estricta de responsabilidades.
+
+## Instalación y compilación local
+
+### Requisitos
+
+- Android Studio o Android SDK con `compileSdk 37.2`
+- JDK 11+
+- Para iOS: Xcode con deployment target iOS 15.5+
 
 ### Android
 
-- Implementacion nativa en `composeApp/src/androidMain/.../ParkingForegroundService.kt`.
-- Notificacion persistente con cronometro (`setUsesChronometer(true)`).
-- Deep link al ticket al tocar la notificacion.
-- Avisos adicionales automaticos con lenguaje claro:
-  - Cuando queda la mitad del tiempo: muestra el tiempo real restante (por ejemplo, "Aún te quedan 15 minutos").
-  - Cuando queda poco tiempo: avisa con el tiempo real restante (por ejemplo, "Tu aparcamiento termina en 3 minutos").
-  - Al finalizar: "Tu tiempo de aparcamiento ha terminado. Toca para ver los detalles.".
-- El servicio queda desacoplado de la pantalla de detalle para que el timer continue fuera de UI.
+```bash
+# APK de depuración
+./gradlew :androidapp:assembleDebug
+
+# APK de release sin firmar
+./gradlew :androidapp:assembleRelease
+```
+
+La APK de release de esta versión se firmó localmente con `apksigner`; no se
+utiliza ningún flujo de GitHub Actions.
 
 ### iOS
 
-- Implementacion en `composeApp/src/iosMain/.../ParkingNotificationService.ios.kt`.
-- Usa `UNUserNotificationCenter` para programar avisos locales con el mismo lenguaje claro y un aviso final; tocarlo abre el detalle del aparcamiento.
-- No replica aun la experiencia foreground en vivo de Android.
-
-## Stack tecnico
-
-- Kotlin Multiplatform + Compose Multiplatform.
-- Inyeccion de dependencias con Koin.
-- Persistencia local con Room y DataStore.
-- Networking con Ktor.
-- Mapa multiplataforma con MapLibre Compose (`org.maplibre.compose:maplibre-compose`) y OpenFreeMap.
-
-## Estructura del workspace
-
-- `composeApp/`: logica compartida y features (`data`, `domain`, `presentation`).
-- `androidapp/`: app Android (entry point y configuracion Android).
-- `iosApp/`: app iOS (entry point en Xcode).
-
-## Arquitectura (alto nivel)
-
-El proyecto esta organizado por feature y capas:
-
-- `feature/*/data`: repositorios e implementaciones de fuentes de datos.
-- `feature/*/domain`: modelos y casos de uso.
-- `feature/*/presentation`: `ViewModel` y UI en Compose.
-- Modulos DI centralizados en `composeApp/src/commonMain/kotlin/org/christophertwo/car/di/FeaturesModules.kt`.
-
-## Mapa con MapLibre
-
-La app usa `MapLibre Compose` en código compartido para Android e iOS. No requiere token ni API key: el mapa carga el estilo gratuito Liberty de OpenFreeMap (`https://tiles.openfreemap.org/styles/liberty`) definido en `composeApp/src/commonMain/kotlin/org/christophertwo/car/core/common/MapConfig.kt`.
-
-- Android requiere `compileSdk 37.2` o superior.
-- iOS requiere un deployment target de iOS 15.5 o superior.
-
-## Widget de inicio (Android)
-
-`ParkSpotWidgetProvider` es un único widget adaptable con variantes según el tamaño y el estado:
-
-- **Sin aparcamiento activo (acción rápida):** pulsa y ParkSpot se abre directamente para seleccionar el punto donde aparcaste.
-- **Compacto (2×1):** muestra el aparcamiento activo y el contador.
-- **Mediano (2×2):** añade la nota o la fecha de guardado y el botón para abrir el detalle.
-- **Grande (4×2 o mayor):** muestra una vista previa del mapa generada con MapLibre (marcador del coche y, si está disponible, tu última ubicación), la distancia aproximada y botones para abrir el mapa interactivo o el detalle.
-
-Limitaciones propias de los widgets de Android: el mapa del widget es una vista previa estática (no se puede hacer zoom ni arrastrar dentro del widget) y la ubicación del usuario solo se actualiza cuando la app sincroniza el estado; para navegar se abre el mapa interactivo de la app.
-
-## Permisos Android relevantes
-
-Declarados en `androidapp/src/main/AndroidManifest.xml`:
-
-- `android.permission.POST_NOTIFICATIONS`
-- `android.permission.FOREGROUND_SERVICE`
-- `android.permission.FOREGROUND_SERVICE_SPECIAL_USE`
-- Permisos de ubicacion y camara para funcionalidades del mapa/captura.
-
-## Ejecutar en Android
-
 ```bash
-./gradlew :androidapp:assembleDebug
+./gradlew :composeApp:compileKotlinIosSimulatorArm64
 ```
 
-## Ejecutar en iOS
+Después abre `iosApp/` en Xcode y ejecuta el target `iosApp`.
 
-Abre `iosApp/` en Xcode y ejecuta el target `iosApp`.
+## Permisos Android
 
-## Notas
+- Ubicación precisa/aproximada: mostrar la posición y guardar el aparcamiento.
+- Cámara: añadir fotos al ticket.
+- Notificaciones: avisos del tiempo límite.
+- Servicio en primer plano y alarmas exactas: mantener activo el contador del
+  aparcamiento.
 
-- `local.properties` no debe versionarse.
-- Si el usuario deniega notificaciones en Android, el timer visual en app funciona pero las notificaciones pueden no mostrarse.
+## Documentación del repositorio
 
----
+- [Licencia MIT](LICENSE)
+- [Guía de contribución](CONTRIBUTING.md)
+- [Código de conducta](CODE_OF_CONDUCT.md)
+- [Política de seguridad](SECURITY.md)
+- [Changelog](CHANGELOG.md)
 
-Learn more about [Kotlin Multiplatform](https://www.jetbrains.com/help/kotlin-multiplatform-dev/get-started.html).
+## Créditos y licencias de terceros
+
+- [Kotlin Multiplatform](https://kotlinlang.org/) y
+  [Compose Multiplatform](https://www.jetbrains.com/compose-multiplatform/)
+- [Material 3 Expressive](https://m3.material.io/) y
+  [MaterialKolor](https://github.com/jordond/materialkolor)
+- [MapLibre Compose](https://github.com/maplibre/maplibre-native) y
+  [OpenFreeMap](https://openfreemap.org/)
+- [Koin](https://insert-koin.io/), [Room](https://developer.android.com/training/data-storage/room),
+  [Coil](https://coil-kt.github.io/coil/) y [Composables Icons](https://github.com/composables/icons)
+
+## Licencia
+
+Distribuido bajo licencia **MIT**. Consulta [LICENSE](LICENSE) para más
+detalles.
+
+<div align="center">
+
+**ParkSpot v1.0.0 — versión final, sin más actualizaciones.**
+
+</div>
