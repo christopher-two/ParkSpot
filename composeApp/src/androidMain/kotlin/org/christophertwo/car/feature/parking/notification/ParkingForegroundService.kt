@@ -1,102 +1,204 @@
 package org.christophertwo.car.feature.parking.notification
 
-import android.Manifest
 import android.annotation.SuppressLint
+import android.app.AlarmManager
 import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
-import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 
 class ParkingForegroundService : Service() {
 
     private val notificationManager by lazy { NotificationManagerCompat.from(this) }
     private val handler = Handler(Looper.getMainLooper())
 
-    private var endTimeMillis: Long = 0L
     private var ticketId: Long = -1L
-    private var remainingLabel: String = ""
+    private var endTimeMillis: Long = 0L
     private var initialDurationMillis: Long = 0L
     private var milestone50Sent: Boolean = false
     private var milestone10Sent: Boolean = false
     private var completionSent: Boolean = false
+    private var isForeground: Boolean = false
 
     private val tickerRunnable = object : Runnable {
         override fun run() {
-            val remainingMillis = (endTimeMillis - System.currentTimeMillis()).coerceAtLeast(0L)
-            remainingLabel = formatDurationLabel(remainingMillis)
+            if (ticketId <= 0L || endTimeMillis <= 0L) return
 
+            val remainingMillis = (endTimeMillis - System.currentTimeMillis()).coerceAtLeast(0L)
             maybeSendMilestones(remainingMillis)
-            notifyCompat()
 
             if (remainingMillis <= 0L) {
-                stopTicker()
-                stopForegroundCompat()
-                stopSelf()
+                finishTimer()
                 return
             }
-            handler.postDelayed(this, 1_000L)
+
+            val now = System.currentTimeMillis()
+            val delayToNextTick = (1_000L - (now % 1_000L)).coerceIn(100L, 1_000L)
+            handler.postDelayed(this, delayToNextTick)
         }
     }
 
     override fun onCreate() {
         super.onCreate()
-        createNotificationChannel()
+        ParkingNotifications.ensureChannels(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
+        return when (intent?.action) {
             ACTION_START -> {
-                val newEndTime = intent.getLongExtra(EXTRA_END_TIME_MILLIS, 0L)
-                val newTicketId = intent.getLongExtra(EXTRA_TICKET_ID, -1L)
-                if (newEndTime <= 0L || newTicketId <= 0L) {
-                    stopSelf()
-                    return startNotStickyCompat()
-                }
-
-                val isNewTimer = (newTicketId != ticketId) || (newEndTime != endTimeMillis)
-                ticketId = newTicketId
-                endTimeMillis = newEndTime
-
-                val remainingMillis = (endTimeMillis - System.currentTimeMillis()).coerceAtLeast(0L)
-                if (isNewTimer) {
-                    initialDurationMillis = remainingMillis.coerceAtLeast(1_000L)
-                    milestone50Sent = false
-                    milestone10Sent = false
-                    completionSent = false
-                }
-
-                remainingLabel = formatDurationLabel(remainingMillis)
-                startForegroundCompat(buildOngoingNotification())
-                startTicker()
-            }
-
-            ACTION_UPDATE -> {
-                remainingLabel = intent.getStringExtra(EXTRA_REMAINING_LABEL).orEmpty()
-                val newTicketId = intent.getLongExtra(EXTRA_TICKET_ID, ticketId)
-                if (newTicketId > 0L) ticketId = newTicketId
-                notifyCompat()
+                restoreStateFromStorage()
+                handleStart(intent)
+                if (ticketId > 0L) START_STICKY else START_NOT_STICKY
             }
 
             ACTION_CANCEL -> {
-                stopTicker()
-                stopForegroundCompat()
-                stopSelf()
+                restoreStateFromStorage()
+                handleCancel(intent)
+                if (ticketId > 0L) START_STICKY else START_NOT_STICKY
             }
+
+            ACTION_CANCEL_ALL -> {
+                handleCancelAll()
+                START_NOT_STICKY
+            }
+
+            null -> handleStickyRestart()
+            else -> if (ticketId > 0L) START_STICKY else START_NOT_STICKY
         }
-        return startStickyCompat()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onDestroy() {
+        stopTicker()
+        super.onDestroy()
+    }
+
+    private fun handleStart(intent: Intent) {
+        val newTicketId = intent.getLongExtra(EXTRA_TICKET_ID, -1L)
+        val newEndTime = intent.getLongExtra(EXTRA_END_TIME_MILLIS, 0L)
+        if (newTicketId <= 0L || newEndTime <= 0L) {
+            cancelEverything()
+            return
+        }
+
+        val now = System.currentTimeMillis()
+        val remainingMillis = (newEndTime - now).coerceAtLeast(0L)
+        val isNewTimer = newTicketId != ticketId || newEndTime != endTimeMillis
+
+        if (isNewTimer && ticketId > 0L) {
+            cancelTicketAlerts(ticketId)
+        }
+
+        ticketId = newTicketId
+        endTimeMillis = newEndTime
+
+        if (isNewTimer) {
+            initialDurationMillis = remainingMillis.coerceAtLeast(1_000L)
+            milestone50Sent = false
+            milestone10Sent = false
+            completionSent = false
+        }
+
+        persistState()
+
+        // startForeground debe llamarse siempre, incluso si el tiempo ya venció,
+        // porque el servicio pudo haberse iniciado con startForegroundService().
+        startForegroundCompat(ParkingNotifications.createOngoingNotification(this, ticketId, endTimeMillis))
+
+        if (remainingMillis <= 0L) {
+            if (!completionSent) {
+                completionSent = true
+                notifyCompletion()
+            }
+            finishTimer()
+            return
+        }
+
+        scheduleCompletionAlarm(ticketId, endTimeMillis)
+        startTicker()
+    }
+
+    private fun handleCancel(intent: Intent) {
+        val requestedTicketId = intent.getLongExtra(EXTRA_TICKET_ID, -1L)
+        if (requestedTicketId > 0L && requestedTicketId != ticketId) {
+            cancelTicketAlerts(requestedTicketId)
+            if (ticketId <= 0L) {
+                cancelCompletionAlarm()
+                stopSelf()
+            }
+            return
+        }
+
+        stopTicker()
+        cancelCompletionAlarm()
+        stopForegroundCompat()
+        if (ticketId > 0L) {
+            cancelTicketAlerts(ticketId)
+        }
+        resetTimerState()
+        ParkingTimerStorage.clear(this)
+        stopSelf()
+    }
+
+    private fun handleCancelAll() {
+        cancelEverything()
+    }
+
+    private fun handleStickyRestart(): Int {
+        if (!restoreStateFromStorage()) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
+        val remainingMillis = (endTimeMillis - System.currentTimeMillis()).coerceAtLeast(0L)
+        startForegroundCompat(ParkingNotifications.createOngoingNotification(this, ticketId, endTimeMillis))
+
+        if (remainingMillis <= 0L) {
+            if (!completionSent) {
+                completionSent = true
+                notifyCompletion()
+            }
+            finishTimer()
+            return START_NOT_STICKY
+        }
+
+        scheduleCompletionAlarm(ticketId, endTimeMillis)
+        startTicker()
+        return START_STICKY
+    }
+
+    private fun restoreStateFromStorage(): Boolean {
+        val snapshot = ParkingTimerStorage.read(this) ?: return false
+        ticketId = snapshot.ticketId
+        endTimeMillis = snapshot.endTimeMillis
+        initialDurationMillis = snapshot.initialDurationMillis
+        milestone50Sent = snapshot.milestone50Sent
+        milestone10Sent = snapshot.milestone10Sent
+        completionSent = snapshot.completionSent
+        return true
+    }
+
+    private fun persistState() {
+        if (ticketId <= 0L || endTimeMillis <= 0L) return
+        ParkingTimerStorage.write(
+            this,
+            ParkingTimerSnapshot(
+                ticketId = ticketId,
+                endTimeMillis = endTimeMillis,
+                initialDurationMillis = initialDurationMillis,
+                milestone50Sent = milestone50Sent,
+                milestone10Sent = milestone10Sent,
+                completionSent = completionSent,
+            ),
+        )
+    }
 
     private fun startTicker() {
         handler.removeCallbacks(tickerRunnable)
@@ -110,207 +212,172 @@ class ParkingForegroundService : Service() {
     private fun maybeSendMilestones(remainingMillis: Long) {
         if (initialDurationMillis <= 0L) return
 
-        if (!milestone50Sent && remainingMillis <= (initialDurationMillis / 2L)) {
+        val halfwayThreshold = (initialDurationMillis / 2L).coerceAtLeast(1_000L)
+        val tenPercentThreshold = (initialDurationMillis / 10L).coerceAtLeast(1_000L)
+        var stateChanged = false
+
+        if (!milestone50Sent && remainingMillis <= halfwayThreshold) {
             milestone50Sent = true
-            notifyMilestone(50)
+            stateChanged = true
+            // Si ya se pasó directamente a la zona del 10%, no se manda el aviso del 50%.
+            if (remainingMillis > 0L && remainingMillis > tenPercentThreshold) {
+                notifyMilestone(50, remainingMillis)
+            }
         }
 
-        val threshold10 = (initialDurationMillis / 10L).coerceAtLeast(1L)
-        if (!milestone10Sent && remainingMillis <= threshold10) {
+        if (!milestone10Sent && remainingMillis <= tenPercentThreshold && remainingMillis > 0L) {
             milestone10Sent = true
-            notifyMilestone(10)
+            stateChanged = true
+            notifyMilestone(10, remainingMillis)
         }
 
         if (!completionSent && remainingMillis <= 0L) {
             completionSent = true
+            stateChanged = true
             notifyCompletion()
         }
+
+        if (stateChanged) persistState()
     }
 
-    private fun formatDurationLabel(remainingMillis: Long): String {
-        val totalSeconds = (remainingMillis / 1_000L).coerceAtLeast(0L)
-        val hours = (totalSeconds / 3_600L).toString().padStart(2, '0')
-        val minutes = ((totalSeconds % 3_600L) / 60L).toString().padStart(2, '0')
-        val seconds = (totalSeconds % 60L).toString().padStart(2, '0')
-        return "$hours:$minutes:$seconds"
-    }
-
-    private fun buildOngoingNotification(): Notification {
-        val pendingIntent = buildContentPendingIntent()
-
-        return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("Ticket de parking activo")
-            .setContentText(
-                if (remainingLabel.isBlank()) "Tiempo restante en curso" else "Restante: $remainingLabel"
-            )
-            .setWhen(endTimeMillis)
-            .setUsesChronometer(true)
-            .apply {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                    setChronometerCountDown(true)
-                }
-            }
-            .setOnlyAlertOnce(true)
-            .setOngoing(true)
-            .setContentIntent(pendingIntent)
-            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .build()
-    }
-
-    private fun buildMilestoneNotification(percentRemaining: Int): Notification {
-        val pendingIntent = buildContentPendingIntent()
-        return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("Recordatorio de ticket")
-            .setContentText("Te queda el $percentRemaining% del tiempo ($remainingLabel)")
-            .setAutoCancel(true)
-            .setContentIntent(pendingIntent)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .build()
-    }
-
-    private fun buildCompletionNotification(): Notification {
-        val pendingIntent = buildContentPendingIntent()
-        return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_dialog_alert)
-            .setContentTitle("Ticket finalizado")
-            .setContentText("Tu tiempo de parking ha terminado")
-            .setAutoCancel(true)
-            .setContentIntent(pendingIntent)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .build()
-    }
-
-    private fun buildContentPendingIntent(): PendingIntent {
-        val launchIntent = buildLaunchIntent()
-        return PendingIntent.getActivity(
-            this,
-            ticketId.toInt(),
-            launchIntent,
-            pendingIntentFlagsCompat(),
+    private fun notifyMilestone(percentRemaining: Int, remainingMillis: Long) {
+        if (!ParkingNotificationPermissions.canPost(this)) return
+        val isHalfway = percentRemaining == 50
+        if (!isHalfway) {
+            notificationManager.cancel(ParkingNotificationIds.milestone(ticketId, 50))
+        }
+        notificationManager.notify(
+            ParkingNotificationIds.milestone(ticketId, percentRemaining),
+            ParkingNotifications.createMilestoneNotification(
+                context = this,
+                ticketId = ticketId,
+                isHalfway = isHalfway,
+                remainingMillis = remainingMillis,
+            ),
         )
     }
 
     @SuppressLint("MissingPermission")
-    private fun notifyMilestone(percentRemaining: Int) {
-        if (!canPostNotifications()) return
-        notificationManager.notify(milestoneNotificationId(percentRemaining), buildMilestoneNotification(percentRemaining))
-    }
-
-    @SuppressLint("MissingPermission")
     private fun notifyCompletion() {
-        if (!canPostNotifications()) return
-        notificationManager.notify(completionNotificationId(), buildCompletionNotification())
+        if (!ParkingNotificationPermissions.canPost(this)) return
+        notificationManager.cancel(ParkingNotificationIds.milestone(ticketId, 50))
+        notificationManager.cancel(ParkingNotificationIds.milestone(ticketId, 10))
+        notificationManager.notify(
+            ParkingNotificationIds.completion(ticketId),
+            ParkingNotifications.createCompletionNotification(this, ticketId),
+        )
     }
 
-    private fun milestoneNotificationId(percentRemaining: Int): Int {
-        return (ticketId.toInt().coerceAtLeast(1) * 100) + percentRemaining
+    private fun cancelTicketAlerts(ticketId: Long) {
+        if (ticketId <= 0L) return
+        notificationManager.cancel(ParkingNotificationIds.milestone(ticketId, 50))
+        notificationManager.cancel(ParkingNotificationIds.milestone(ticketId, 10))
+        notificationManager.cancel(ParkingNotificationIds.completion(ticketId))
     }
 
-    private fun completionNotificationId(): Int {
-        return (ticketId.toInt().coerceAtLeast(1) * 100) + 1
-    }
-
-    private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val manager = getSystemService(NotificationManager::class.java) ?: return
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            "Parking Timer",
-            NotificationManager.IMPORTANCE_HIGH,
-        ).apply {
-            description = "Muestra el contador del ticket de parking en primer plano"
-        }
-        manager.createNotificationChannel(channel)
-    }
-
-    private fun canPostNotifications(): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
-        return ContextCompat.checkSelfPermission(
-            this,
-            Manifest.permission.POST_NOTIFICATIONS,
-        ) == PackageManager.PERMISSION_GRANTED
-    }
-
-    private fun buildLaunchIntent(): Intent {
-        val launchIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CUPCAKE) {
-            packageManager.getLaunchIntentForPackage(packageName)
+    private fun scheduleCompletionAlarm(ticketId: Long, endTimeMillis: Long) {
+        if (ticketId <= 0L || endTimeMillis <= 0L) return
+        val alarmManager = getSystemService(AlarmManager::class.java) ?: return
+        val pendingIntent = completionAlarmPendingIntent(ticketId)
+        val triggerAtMillis = endTimeMillis.coerceAtLeast(System.currentTimeMillis() + 100L)
+        val canScheduleExact =
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
+        if (canScheduleExact) {
+            alarmManager.setExactAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                triggerAtMillis,
+                pendingIntent,
+            )
         } else {
-            null
-        } ?: Intent(Intent.ACTION_MAIN).apply {
-            addCategory(Intent.CATEGORY_LAUNCHER)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.DONUT) {
-                setPackage(packageName)
-            }
-        }
-
-        launchIntent.apply {
-            putExtra(ParkingNotificationDeepLink.EXTRA_TICKET_ID, ticketId)
-            addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        }
-        return launchIntent
-    }
-
-    private fun pendingIntentFlagsCompat(): Int {
-        return when {
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.M -> {
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            }
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.CUPCAKE -> {
-                PendingIntent.FLAG_UPDATE_CURRENT
-            }
-            else -> 0
+            // Sin permiso de alarmas exactas se usa la mejor alternativa del sistema.
+            alarmManager.setAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                triggerAtMillis,
+                pendingIntent,
+            )
         }
     }
 
-    @SuppressLint("MissingPermission")
-    private fun notifyCompat() {
-        if (!canPostNotifications()) return
-        notificationManager.notify(NOTIFICATION_ID, buildOngoingNotification())
+    private fun cancelCompletionAlarm() {
+        val alarmManager = getSystemService(AlarmManager::class.java) ?: return
+        val pendingIntent = completionAlarmPendingIntent(-1L)
+        alarmManager.cancel(pendingIntent)
+        pendingIntent.cancel()
     }
+
+    private fun completionAlarmPendingIntent(ticketId: Long): PendingIntent {
+        val intent = Intent(this, ParkingTimerAlarmReceiver::class.java).apply {
+            action = ACTION_COMPLETION_ALARM
+            if (ticketId > 0L) putExtra(EXTRA_TICKET_ID, ticketId)
+        }
+        return PendingIntent.getBroadcast(
+            this,
+            COMPLETION_ALARM_REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    private fun finishTimer() {
+        stopTicker()
+        cancelCompletionAlarm()
+        stopForegroundCompat()
+        resetTimerState()
+        ParkingTimerStorage.clear(this)
+        stopSelf()
+    }
+
+    private fun cancelEverything() {
+        stopTicker()
+        cancelCompletionAlarm()
+        stopForegroundCompat()
+        notificationManager.cancelAll()
+        resetTimerState()
+        ParkingTimerStorage.clear(this)
+        stopSelf()
+    }
+
+    private fun resetTimerState() {
+        ticketId = -1L
+        endTimeMillis = 0L
+        initialDurationMillis = 0L
+        milestone50Sent = false
+        milestone10Sent = false
+        completionSent = false
+    }
+
 
     private fun startForegroundCompat(notification: Notification) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.ECLAIR) {
-            startForeground(NOTIFICATION_ID, notification)
+        isForeground = true
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(
+                ParkingNotificationIds.ONGOING,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+            )
         } else {
-            notifyCompat()
+            startForeground(ParkingNotificationIds.ONGOING, notification)
         }
     }
 
     private fun stopForegroundCompat() {
-        when {
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.N -> {
-                stopForeground(STOP_FOREGROUND_REMOVE)
-            }
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.ECLAIR -> {
-                stopForeground(true)
-            }
-            else -> {
-                notificationManager.cancel(NOTIFICATION_ID)
-            }
+        if (isForeground) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            isForeground = false
+        } else {
+            notificationManager.cancel(ParkingNotificationIds.ONGOING)
         }
-    }
-
-    private fun startStickyCompat(): Int {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.ECLAIR) START_STICKY else 1
-    }
-
-    private fun startNotStickyCompat(): Int {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.ECLAIR) START_NOT_STICKY else 2
     }
 
     companion object {
         const val ACTION_START = "org.christophertwo.car.notification.START"
-        const val ACTION_UPDATE = "org.christophertwo.car.notification.UPDATE"
         const val ACTION_CANCEL = "org.christophertwo.car.notification.CANCEL"
+        const val ACTION_CANCEL_ALL = "org.christophertwo.car.notification.CANCEL_ALL"
+        const val ACTION_COMPLETION_ALARM = "org.christophertwo.car.notification.COMPLETION_ALARM"
 
         const val EXTRA_END_TIME_MILLIS = "extra_end_time_millis"
-        const val EXTRA_REMAINING_LABEL = "extra_remaining_label"
         const val EXTRA_TICKET_ID = "extra_ticket_id"
 
-        private const val CHANNEL_ID = "parking_timer_channel"
-        private const val NOTIFICATION_ID = 43121
+        private const val COMPLETION_ALARM_REQUEST_CODE = 55002
     }
 }

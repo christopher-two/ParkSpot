@@ -4,5 +4,7 @@
 <dict>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>ParkSpot usa tu ubicación para mostrar tu posición en el mapa y guardar dónde aparcaste.</string>
 </dict>
 </plist>

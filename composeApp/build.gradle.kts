@@ -8,13 +8,19 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.koin.compiler)
     alias(libs.plugins.androidx.room)
-    kotlin("plugin.serialization") version "2.3.10"
+    alias(libs.plugins.kotlinSerialization)
 }
 
 kotlin {
     androidLibrary {
         namespace = "org.christophertwo.car"
-        compileSdk = libs.versions.android.compileSdk.get().toInt()
+        compileSdk {
+            val compileSdkMajor = libs.versions.android.compileSdk.get().toInt()
+            val compileSdkMinor = libs.versions.android.compileSdkMinor.get().toInt()
+            version = release(compileSdkMajor) {
+                minorApiLevel = compileSdkMinor
+            }
+        }
         minSdk = libs.versions.android.minSdk.get().toInt()
 
         compilerOptions {
@@ -50,9 +56,6 @@ kotlin {
             implementation(libs.androidx.activity.compose)
 
             implementation(libs.coil.okhttp)
-
-            implementation(libs.android.ndk27)
-            implementation(libs.maps.compose.ndk27)
         }
         commonMain.dependencies {
             implementation(libs.compose.runtime)
@@ -99,6 +102,9 @@ kotlin {
             implementation(libs.coil.compose)
             implementation(libs.coil.network.ktor)
 
+            // MapLibre — mapa multiplataforma
+            implementation(libs.maplibre.compose)
+
             // CameraK
             implementation(libs.camerak)
         }
@@ -133,5 +139,5 @@ room {
 koinCompiler {
     userLogs = true
     debugLogs = false
-    dslSafetyChecks = true
+    unsafeDslChecks = true
 }

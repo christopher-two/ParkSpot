@@ -7,8 +7,7 @@ CarLocate es una app Kotlin Multiplatform para guardar la ubicacion de tu auto e
 - Onboarding inicial para configurar el flujo de uso.
 - Seleccion y guardado de ubicaciones de estacionamiento.
 - Historial de lugares guardados con pantalla de detalle.
-- Mapa en Android con Mapbox.
-- Soporte iOS para la app compartida (mapa nativo iOS aun en estado base).
+- Mapa multiplataforma con MapLibre Compose (Android e iOS) usando el estilo gratuito Liberty de OpenFreeMap.
 - Timer de ticket de parking con notificaciones.
 
 ## Timer y notificaciones de parking
@@ -25,16 +24,16 @@ CarLocate es una app Kotlin Multiplatform para guardar la ubicacion de tu auto e
 - Implementacion nativa en `composeApp/src/androidMain/.../ParkingForegroundService.kt`.
 - Notificacion persistente con cronometro (`setUsesChronometer(true)`).
 - Deep link al ticket al tocar la notificacion.
-- Alertas adicionales automaticas al:
-  - 50% del tiempo restante.
-  - 10% del tiempo restante.
-  - fin del ticket.
+- Avisos adicionales automaticos con lenguaje claro:
+  - Cuando queda la mitad del tiempo: muestra el tiempo real restante (por ejemplo, "Aún te quedan 15 minutos").
+  - Cuando queda poco tiempo: avisa con el tiempo real restante (por ejemplo, "Tu aparcamiento termina en 3 minutos").
+  - Al finalizar: "Tu tiempo de aparcamiento ha terminado. Toca para ver los detalles.".
 - El servicio queda desacoplado de la pantalla de detalle para que el timer continue fuera de UI.
 
 ### iOS
 
-- Existe implementacion base en `composeApp/src/iosMain/.../ParkingNotificationService.ios.kt`.
-- Usa `UNUserNotificationCenter` para estructura minima de notificaciones.
+- Implementacion en `composeApp/src/iosMain/.../ParkingNotificationService.ios.kt`.
+- Usa `UNUserNotificationCenter` para programar avisos locales con el mismo lenguaje claro y un aviso final; tocarlo abre el detalle del aparcamiento.
 - No replica aun la experiencia foreground en vivo de Android.
 
 ## Stack tecnico
@@ -43,7 +42,7 @@ CarLocate es una app Kotlin Multiplatform para guardar la ubicacion de tu auto e
 - Inyeccion de dependencias con Koin.
 - Persistencia local con Room y DataStore.
 - Networking con Ktor.
-- Mapa en Android con Mapbox (`maps-compose`).
+- Mapa multiplataforma con MapLibre Compose (`org.maplibre.compose:maplibre-compose`) y OpenFreeMap.
 
 ## Estructura del workspace
 
@@ -60,25 +59,12 @@ El proyecto esta organizado por feature y capas:
 - `feature/*/presentation`: `ViewModel` y UI en Compose.
 - Modulos DI centralizados en `composeApp/src/commonMain/kotlin/org/christophertwo/car/di/FeaturesModules.kt`.
 
-## Configuracion de Mapbox (Android)
+## Mapa con MapLibre
 
-No coloques el token en `strings.xml`.
-El token se inyecta en build time desde `androidapp/build.gradle.kts` como `mapbox_access_token`.
+La app usa `MapLibre Compose` en código compartido para Android e iOS. No requiere token ni API key: el mapa carga el estilo gratuito Liberty de OpenFreeMap (`https://tiles.openfreemap.org/styles/liberty`) definido en `composeApp/src/commonMain/kotlin/org/christophertwo/car/core/common/MapConfig.kt`.
 
-Opciones de configuracion:
-
-```ini
-# local.properties (recomendado para desarrollo local)
-MAPBOX_ACCESS_TOKEN=pk.your_token_here
-```
-
-O por CLI/CI:
-
-```bash
-./gradlew :androidapp:assembleDebug -PMAPBOX_ACCESS_TOKEN=pk.your_token_here
-```
-
-Tambien se mantiene compatibilidad con `MAPBOX_SECRET_TOKEN` como fallback.
+- Android requiere `compileSdk 37.2` o superior.
+- iOS requiere un deployment target de iOS 15.5 o superior.
 
 ## Permisos Android relevantes
 
@@ -102,7 +88,6 @@ Abre `iosApp/` en Xcode y ejecuta el target `iosApp`.
 ## Notas
 
 - `local.properties` no debe versionarse.
-- Si un token fue expuesto previamente, debes rotarlo en Mapbox.
 - Si el usuario deniega notificaciones en Android, el timer visual en app funciona pero las notificaciones pueden no mostrarse.
 
 ---

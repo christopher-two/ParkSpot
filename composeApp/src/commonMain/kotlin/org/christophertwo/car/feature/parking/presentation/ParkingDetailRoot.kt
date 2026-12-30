@@ -38,7 +38,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -72,20 +71,13 @@ import kotlinx.datetime.toLocalDateTime
 import org.christophertwo.car.core.common.format
 import org.christophertwo.car.core.permissions.rememberPermissionHandler
 import org.christophertwo.car.feature.parking.domain.model.ParkingSpot
-import org.christophertwo.car.feature.parking.notification.rememberParkingNotificationService
 
 @Composable
 fun ParkingDetailRoot(
     id: Long,
     viewModel: ParkingDetailViewModel,
 ) {
-    val notificationService = rememberParkingNotificationService(ticketId = id)
     val permissionHandler = rememberPermissionHandler()
-
-    DisposableEffect(viewModel, notificationService, permissionHandler) {
-        viewModel.bindPlatformServices(notificationService, permissionHandler)
-        onDispose { }
-    }
 
     LaunchedEffect(id) { viewModel.loadSpot(id) }
     val state by viewModel.state.collectAsStateWithLifecycle()

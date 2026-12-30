@@ -24,6 +24,7 @@ import org.christophertwo.car.feature.navigation.controller.NavigationController
 import org.christophertwo.car.feature.parking.domain.model.ParkingSpot
 import org.christophertwo.car.feature.parking.domain.usecase.GetAllParkingSpotsUseCase
 import org.christophertwo.car.feature.parking.domain.usecase.SaveParkingSpotUseCase
+import org.christophertwo.car.feature.parking.notification.ParkingNotificationService
 import kotlin.time.Duration.Companion.minutes
 
 class CarViewModel(
@@ -32,6 +33,7 @@ class CarViewModel(
     private val getCurrentLocationUseCase: GetCurrentLocationUseCase,
     private val permissionsController: PermissionsController,
     private val navigationController: NavigationController,
+    private val notificationService: ParkingNotificationService,
 ) : ViewModel() {
 
     companion object {
@@ -159,9 +161,6 @@ class CarViewModel(
             is CarAction.OnMarkerDismissed -> _state.update { it.copy(selectedMarker = null) }
             is CarAction.OnSave -> saveParking()
             is CarAction.OnDismissSuccess -> _state.update { it.copy(saveSuccess = false) }
-            is CarAction.OnTimerNotificationStarted -> _state.update {
-                it.copy(pendingTimerTicketId = null, pendingTimerEndTimeMillis = null)
-            }
             is CarAction.OnNoteChanged -> _state.update { it.copy(note = action.text) }
             is CarAction.OnPhotoAdded -> _state.update { it.copy(photoPaths = it.photoPaths + action.path) }
             is CarAction.OnPhotoRemoved -> _state.update {
@@ -178,6 +177,7 @@ class CarViewModel(
     }
 
     private fun saveParking() {
+        if (_state.value.isSaving) return
         viewModelScope.launch {
             _state.update { it.copy(isSaving = true, error = null) }
             try {
@@ -197,9 +197,15 @@ class CarViewModel(
                     parkUntil = selectedParkUntil,
                 )
                 val savedSpotId = saveParkingSpotUseCase(spot)
-                val pendingEndTime = selectedParkUntil
+                val endTimeMillis = selectedParkUntil
                     ?.toInstant(TimeZone.currentSystemDefault())
                     ?.toEpochMilliseconds()
+
+                if (savedSpotId > 0L && endTimeMillis != null) {
+                    notificationService.startTimer(savedSpotId, endTimeMillis)
+                } else {
+                    notificationService.cancelAllTimers()
+                }
 
                 _state.update {
                     it.copy(
@@ -213,8 +219,6 @@ class CarViewModel(
                         note = "",
                         photoPaths = emptyList(),
                         parkUntil = null,
-                        pendingTimerTicketId = if (savedSpotId > 0L && pendingEndTime != null) savedSpotId else null,
-                        pendingTimerEndTimeMillis = pendingEndTime,
                     )
                 }
 

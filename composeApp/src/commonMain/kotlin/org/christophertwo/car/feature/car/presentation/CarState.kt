@@ -17,7 +17,7 @@ data class CarState(
 
     val parkingSpots: List<ParkingSpot> = emptyList(),
 
-    // Controles de Cámara / Mapbox Viewport
+    // Controles de Cámara / MapLibre Viewport
     val zoomLevel: Double = 16.0,
     val cameraCenterTrigger: Int = 0,
     val focusSpotLatitude: Double? = null,
@@ -39,9 +39,6 @@ data class CarState(
     val parkUntil: LocalDateTime? = null,
     val isSaving: Boolean = false,
     val saveSuccess: Boolean = false,
-    // Efecto one-shot: arrancar timer nativo para el spot recién creado.
-    val pendingTimerTicketId: Long? = null,
-    val pendingTimerEndTimeMillis: Long? = null,
     val error: String? = null,
     val permissionsGranted: Boolean = false
 )

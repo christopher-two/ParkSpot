@@ -3,6 +3,8 @@ package org.christophertwo.car.di
 import dev.icerock.moko.permissions.PermissionsController
 import org.christophertwo.car.feature.car.data.repository.AndroidLocationRepositoryImpl
 import org.christophertwo.car.feature.car.domain.repository.LocationRepository
+import org.christophertwo.car.feature.parking.notification.AndroidParkingNotificationService
+import org.christophertwo.car.feature.parking.notification.ParkingNotificationService
 import org.koin.android.ext.koin.androidApplication
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.Module
@@ -17,6 +19,9 @@ actual val AppModule: Module
         // Reemplaza el stub de commonMain con GPS real del dispositivo
         single<LocationRepository> {
             AndroidLocationRepositoryImpl(context = androidContext())
+        }
+        single<ParkingNotificationService> {
+            AndroidParkingNotificationService(appContext = androidApplication())
         }
     }
 

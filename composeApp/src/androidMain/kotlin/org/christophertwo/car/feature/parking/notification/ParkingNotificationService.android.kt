@@ -1,53 +1,61 @@
-@file:Suppress("EXPECT_ACTUAL_CLASSIFIERS_ARE_IN_BETA_WARNING")
-
 package org.christophertwo.car.feature.parking.notification
 
 import android.content.Context
 import android.content.Intent
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalContext
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 
-private class AndroidParkingNotificationService(
+class AndroidParkingNotificationService(
     private val appContext: Context,
-    private val ticketId: Long,
 ) : ParkingNotificationService {
 
-    override fun startTimer(endTime: Long) {
+    override fun startTimer(ticketId: Long, endTimeMillis: Long) {
+        if (
+            ticketId <= 0L ||
+            endTimeMillis <= System.currentTimeMillis() ||
+            !ParkingNotificationPermissions.canPost(appContext)
+        ) {
+            // Sin permiso o con un tiempo ya vencido no se puede mostrar nada.
+            // Además se limpia cualquier timer/notificación anterior.
+            cancelAllTimers()
+            return
+        }
+
         val intent = Intent(appContext, ParkingForegroundService::class.java).apply {
             action = ParkingForegroundService.ACTION_START
-            putExtra(ParkingForegroundService.EXTRA_END_TIME_MILLIS, endTime)
+            putExtra(ParkingForegroundService.EXTRA_END_TIME_MILLIS, endTimeMillis)
             putExtra(ParkingForegroundService.EXTRA_TICKET_ID, ticketId)
         }
         ContextCompat.startForegroundService(appContext, intent)
     }
 
-    override fun updateProgress(remaining: String) {
-        val intent = Intent(appContext, ParkingForegroundService::class.java).apply {
-            action = ParkingForegroundService.ACTION_UPDATE
-            putExtra(ParkingForegroundService.EXTRA_REMAINING_LABEL, remaining)
-            putExtra(ParkingForegroundService.EXTRA_TICKET_ID, ticketId)
+    override fun cancelTimer(ticketId: Long) {
+        if (ticketId <= 0L) return
+
+        val active = ParkingTimerStorage.read(appContext)
+        if (active?.ticketId == ticketId) {
+            val intent = Intent(appContext, ParkingForegroundService::class.java).apply {
+                action = ParkingForegroundService.ACTION_CANCEL
+                putExtra(ParkingForegroundService.EXTRA_TICKET_ID, ticketId)
+            }
+            appContext.startService(intent)
+        } else {
+            // El timer activo pertenece a otro ticket: no se debe tocar.
+            // Solo se limpian los avisos antiguos de este ticket.
+            val manager = NotificationManagerCompat.from(appContext)
+            manager.cancel(ParkingNotificationIds.milestone(ticketId, 50))
+            manager.cancel(ParkingNotificationIds.milestone(ticketId, 10))
+            manager.cancel(ParkingNotificationIds.completion(ticketId))
         }
-        appContext.startService(intent)
     }
 
-    override fun cancel() {
-        val intent = Intent(appContext, ParkingForegroundService::class.java).apply {
-            action = ParkingForegroundService.ACTION_CANCEL
+    override fun cancelAllTimers() {
+        NotificationManagerCompat.from(appContext).cancelAll()
+        if (ParkingTimerStorage.read(appContext) != null) {
+            val intent = Intent(appContext, ParkingForegroundService::class.java).apply {
+                action = ParkingForegroundService.ACTION_CANCEL_ALL
+            }
+            appContext.startService(intent)
         }
-        appContext.startService(intent)
     }
 }
-
-@Composable
-actual fun rememberParkingNotificationService(ticketId: Long): ParkingNotificationService {
-    val context = LocalContext.current.applicationContext
-    return remember(context, ticketId) {
-        AndroidParkingNotificationService(
-            appContext = context,
-            ticketId = ticketId,
-        )
-    }
-}
-

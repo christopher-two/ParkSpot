@@ -1,21 +1,11 @@
-@file:Suppress("EXPECT_ACTUAL_CLASSIFIERS_ARE_IN_BETA_WARNING")
-
 package org.christophertwo.car.feature.parking.notification
 
-import androidx.compose.runtime.Composable
-
+/**
+ * Controla el timer nativo del aparcamiento activo y sus notificaciones.
+ * Solo puede existir un timer activo a la vez: iniciar uno nuevo reemplaza al anterior.
+ */
 interface ParkingNotificationService {
-    fun startTimer(endTime: Long)
-    fun updateProgress(remaining: String)
-    fun cancel()
+    fun startTimer(ticketId: Long, endTimeMillis: Long)
+    fun cancelTimer(ticketId: Long)
+    fun cancelAllTimers()
 }
-
-object NoOpParkingNotificationService : ParkingNotificationService {
-    override fun startTimer(endTime: Long) = Unit
-    override fun updateProgress(remaining: String) = Unit
-    override fun cancel() = Unit
-}
-
-@Composable
-expect fun rememberParkingNotificationService(ticketId: Long): ParkingNotificationService
-

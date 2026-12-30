@@ -1,16 +1,4 @@
-import java.util.Properties
-
-val localProperties = Properties().apply {
-    val localPropertiesFile = rootProject.file("local.properties")
-    if (localPropertiesFile.exists()) {
-        localPropertiesFile.inputStream().use(::load)
-    }
-}
-
-val mapboxAccessToken = providers.gradleProperty("MAPBOX_ACCESS_TOKEN")
-    .orElse(providers.gradleProperty("MAPBOX_SECRET_TOKEN"))
-    .orElse(localProperties.getProperty("MAPBOX_ACCESS_TOKEN") ?: localProperties.getProperty("MAPBOX_SECRET_TOKEN") ?: "")
-    .get()
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.androidApplication)
@@ -20,7 +8,13 @@ plugins {
 
 android {
     namespace = "org.christophertwo.androidapp"
-    compileSdk = 36
+    compileSdk {
+        val compileSdkMajor = libs.versions.android.compileSdk.get().toInt()
+        val compileSdkMinor = libs.versions.android.compileSdkMinor.get().toInt()
+        version = release(compileSdkMajor) {
+            minorApiLevel = compileSdkMinor
+        }
+    }
 
     defaultConfig {
         applicationId = "org.christophertwo.androidapp"
@@ -30,8 +24,6 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // Lo consume Mapbox por nombre de recurso, sin exponerlo en strings.xml versionado.
-        resValue("string", "mapbox_access_token", mapboxAccessToken)
     }
 
     buildTypes {
@@ -46,7 +38,6 @@ android {
     }
     buildFeatures {
         compose = true
-        resValues = true
     }
 }
 

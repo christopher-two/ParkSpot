@@ -13,13 +13,12 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import org.christophertwo.car.core.common.AppTab
-import org.christophertwo.car.core.permissions.PermissionHandler
 import org.christophertwo.car.feature.map.presentation.MapFocusCoordinator
 import org.christophertwo.car.feature.navigation.controller.NavigationController
+import org.christophertwo.car.feature.parking.domain.model.ParkingSpot
 import org.christophertwo.car.feature.parking.domain.usecase.GetParkingSpotByIdUseCase
 import org.christophertwo.car.feature.parking.domain.usecase.MarkSpotInactiveUseCase
 import org.christophertwo.car.feature.parking.domain.usecase.UpdateParkUntilUseCase
-import org.christophertwo.car.feature.parking.notification.NoOpParkingNotificationService
 import org.christophertwo.car.feature.parking.notification.ParkingNotificationService
 
 class ParkingDetailViewModel(
@@ -27,6 +26,7 @@ class ParkingDetailViewModel(
     private val markSpotInactiveUseCase: MarkSpotInactiveUseCase,
     private val updateParkUntilUseCase: UpdateParkUntilUseCase,
     private val navigationController: NavigationController,
+    private val notificationService: ParkingNotificationService,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ParkingDetailState())
@@ -34,64 +34,86 @@ class ParkingDetailViewModel(
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000L),
-            initialValue = ParkingDetailState()
+            initialValue = ParkingDetailState(),
         )
 
     private var timerJob: Job? = null
-    private var notificationService: ParkingNotificationService = NoOpParkingNotificationService
-    private var permissionHandler: PermissionHandler? = null
-
-    fun bindPlatformServices(
-        notificationService: ParkingNotificationService,
-        permissionHandler: PermissionHandler,
-    ) {
-        this.notificationService = notificationService
-        this.permissionHandler = permissionHandler
-    }
+    private var scheduledTicketId: Long? = null
+    private var scheduledEndTimeMillis: Long? = null
 
     fun loadSpot(id: Long) {
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true) }
             getParkingSpotByIdUseCase(id).collect { spot ->
                 _state.update { it.copy(spot = spot, isLoading = false) }
-                // Reiniciar timer si hay parkUntil
-                restartTimer(spot?.parkUntil)
+                syncTimer(spot)
             }
         }
     }
 
-    private fun restartTimer(parkUntil: kotlinx.datetime.LocalDateTime?) {
+    private fun syncTimer(spot: ParkingSpot?) {
         timerJob?.cancel()
+
+        if (spot == null) {
+            _state.update { it.copy(remainingSeconds = null) }
+            return
+        }
+
+        val parkUntil = spot.parkUntil
         if (parkUntil == null) {
-            notificationService.cancel()
+            if (scheduledTicketId == spot.id) {
+                notificationService.cancelTimer(spot.id)
+                scheduledTicketId = null
+                scheduledEndTimeMillis = null
+            } else if (!spot.isActive) {
+                notificationService.cancelTimer(spot.id)
+            }
             _state.update { it.copy(remainingSeconds = null) }
             return
         }
 
         val untilInstant = parkUntil.toInstant(TimeZone.currentSystemDefault())
         val endTimeMillis = untilInstant.toEpochMilliseconds()
-        val canNotify = permissionHandler?.hasPostNotificationsPermission() == true
-        if (canNotify) {
-            notificationService.startTimer(endTimeMillis)
-        } else {
-            notificationService.cancel()
+        val nowMillis = kotlin.time.Clock.System.now().toEpochMilliseconds()
+
+        if (!spot.isActive) {
+            notificationService.cancelTimer(spot.id)
+            scheduledTicketId = null
+            scheduledEndTimeMillis = null
+            _state.update { it.copy(remainingSeconds = 0L) }
+            return
+        }
+
+        if (endTimeMillis <= nowMillis) {
+            // Si este ticket tenía un timer futuro programado y ahora ya venció,
+            // se cancela. Si ya estaba vencido antes de abrir el detalle no se
+            // toca nada para no borrar la notificación final que pudo enviar el servicio.
+            if (scheduledTicketId == spot.id) {
+                notificationService.cancelTimer(spot.id)
+                scheduledTicketId = null
+                scheduledEndTimeMillis = null
+            }
+            _state.update { it.copy(remainingSeconds = 0L) }
+            return
+        }
+
+        if (scheduledTicketId != spot.id || scheduledEndTimeMillis != endTimeMillis) {
+            notificationService.startTimer(spot.id, endTimeMillis)
+            scheduledTicketId = spot.id
+            scheduledEndTimeMillis = endTimeMillis
         }
 
         timerJob = viewModelScope.launch {
+            var lastReported: Long? = null
             while (true) {
                 val now = kotlin.time.Clock.System.now()
                 val diff = (untilInstant - now).inWholeSeconds
                 val safeDiff = if (diff > 0) diff else 0L
-                _state.update { it.copy(remainingSeconds = safeDiff) }
-
-                if (canNotify) {
-                    notificationService.updateProgress(formatRemaining(safeDiff))
+                if (safeDiff != lastReported) {
+                    lastReported = safeDiff
+                    _state.update { it.copy(remainingSeconds = safeDiff) }
                 }
-
-                if (diff <= 0) {
-                    notificationService.cancel()
-                    break
-                }
+                if (diff <= 0) break
                 delay(1_000L)
             }
         }
@@ -104,8 +126,11 @@ class ParkingDetailViewModel(
             is ParkingDetailAction.OnMarkInactive -> {
                 val id = _state.value.spot?.id ?: return
                 viewModelScope.launch {
+                    timerJob?.cancel()
+                    notificationService.cancelTimer(id)
+                    scheduledTicketId = null
+                    scheduledEndTimeMillis = null
                     markSpotInactiveUseCase(id)
-                    notificationService.cancel()
                     navigationController.backInTab()
                 }
             }
@@ -117,7 +142,6 @@ class ParkingDetailViewModel(
             }
 
             is ParkingDetailAction.OnShowParkUntilPicker -> {
-                // Inicializar el picker con la hora actual + 1 hora
                 val now = kotlin.time.Clock.System.now()
                     .toLocalDateTime(TimeZone.currentSystemDefault())
                 _state.update {
@@ -143,27 +167,21 @@ class ParkingDetailViewModel(
                 viewModelScope.launch {
                     updateParkUntilUseCase(id, action.parkUntil)
                     _state.update { it.copy(showParkUntilPicker = false) }
-                    restartTimer(action.parkUntil)
                 }
             }
 
             is ParkingDetailAction.OnClearParkUntil -> {
                 val id = _state.value.spot?.id ?: return
                 viewModelScope.launch {
-                    updateParkUntilUseCase(id, null)
                     timerJob?.cancel()
-                    notificationService.cancel()
+                    notificationService.cancelTimer(id)
+                    scheduledTicketId = null
+                    scheduledEndTimeMillis = null
+                    updateParkUntilUseCase(id, null)
                     _state.update { it.copy(remainingSeconds = null) }
                 }
             }
         }
-    }
-
-    private fun formatRemaining(seconds: Long): String {
-        val hours = (seconds / 3600).toString().padStart(2, '0')
-        val minutes = ((seconds % 3600) / 60).toString().padStart(2, '0')
-        val secs = (seconds % 60).toString().padStart(2, '0')
-        return "$hours:$minutes:$secs"
     }
 
     override fun onCleared() {

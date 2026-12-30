@@ -1,64 +1,127 @@
-@file:Suppress("EXPECT_ACTUAL_CLASSIFIERS_ARE_IN_BETA_WARNING")
-
 package org.christophertwo.car.feature.parking.notification
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import platform.Foundation.NSDate
-import platform.Foundation.timeIntervalSince1970
+import kotlin.math.max
+import kotlin.time.Clock
 import platform.UserNotifications.UNAuthorizationOptionAlert
 import platform.UserNotifications.UNAuthorizationOptionBadge
 import platform.UserNotifications.UNAuthorizationOptionSound
 import platform.UserNotifications.UNMutableNotificationContent
 import platform.UserNotifications.UNNotificationRequest
+import platform.UserNotifications.UNNotificationSound
 import platform.UserNotifications.UNTimeIntervalNotificationTrigger
 import platform.UserNotifications.UNUserNotificationCenter
-import kotlin.math.max
 
-private class IosParkingNotificationService(
-    private val ticketId: Long,
-) : ParkingNotificationService {
+class IosParkingNotificationService : ParkingNotificationService {
 
-    private val center: UNUserNotificationCenter = UNUserNotificationCenter.currentNotificationCenter()
-    private val notificationId: String = "parking-ticket-$ticketId"
+    private val center: UNUserNotificationCenter =
+        UNUserNotificationCenter.currentNotificationCenter()
 
-    override fun startTimer(endTime: Long) {
-        center.requestAuthorizationWithOptions(
-            options = UNAuthorizationOptionAlert or UNAuthorizationOptionSound or UNAuthorizationOptionBadge,
-            completionHandler = { _, _ -> },
-        )
+    private var generation: Long = 0L
+    private var activeTicketId: Long? = null
 
-        val nowMillis = (NSDate().timeIntervalSince1970 * 1000.0).toLong()
-        val seconds = max(1.0, (endTime - nowMillis).toDouble() / 1000.0)
+    override fun startTimer(ticketId: Long, endTimeMillis: Long) {
+        cancelAllTimers()
 
-        val content = UNMutableNotificationContent().apply {
-            title = "Ticket de parking"
-            body = "Tu ticket esta por finalizar."
+        val nowMillis = Clock.System.now().toEpochMilliseconds()
+        val totalMillis = endTimeMillis - nowMillis
+        val totalSeconds = totalMillis.toDouble() / 1000.0
+        if (ticketId <= 0L || totalSeconds <= 0.0) return
+
+        val myGeneration = ++generation
+        activeTicketId = ticketId
+        val baseId = identifierPrefix(ticketId)
+        val requests = buildList {
+            if (totalSeconds >= 2.0) {
+                add(
+                    buildRequest(
+                        identifier = "$baseId-50",
+                        seconds = max(1.0, totalSeconds * 0.5),
+                        title = ParkingNotificationText.milestoneTitle(isHalfway = true),
+                        body = ParkingNotificationText.milestoneBody(
+                            isHalfway = true,
+                            remainingMillis = totalMillis / 2L,
+                        ),
+                    ),
+                )
+                add(
+                    buildRequest(
+                        identifier = "$baseId-10",
+                        seconds = max(1.0, totalSeconds * 0.9),
+                        title = ParkingNotificationText.milestoneTitle(isHalfway = false),
+                        body = ParkingNotificationText.milestoneBody(
+                            isHalfway = false,
+                            remainingMillis = totalMillis / 10L,
+                        ),
+                    ),
+                )
+            }
+            add(
+                buildRequest(
+                    identifier = "$baseId-finished",
+                    seconds = max(1.0, totalSeconds),
+                    title = ParkingNotificationText.COMPLETION_TITLE,
+                    body = ParkingNotificationText.COMPLETION_BODY,
+                ),
+            )
         }
 
+        center.requestAuthorizationWithOptions(
+            options = UNAuthorizationOptionAlert or UNAuthorizationOptionSound or UNAuthorizationOptionBadge,
+            completionHandler = { granted, _ ->
+                if (granted && generation == myGeneration && activeTicketId == ticketId) {
+                    requests.forEach { request ->
+                        center.addNotificationRequest(request) { _ -> }
+                    }
+                }
+            },
+        )
+    }
+
+    override fun cancelTimer(ticketId: Long) {
+        if (ticketId <= 0L) return
+        if (activeTicketId == ticketId) {
+            activeTicketId = null
+            generation++
+        }
+        val baseId = identifierPrefix(ticketId)
+        val identifiers = listOf(
+            "$baseId-50",
+            "$baseId-10",
+            "$baseId-finished",
+            baseId,
+        )
+        center.removePendingNotificationRequestsWithIdentifiers(identifiers)
+        center.removeDeliveredNotificationsWithIdentifiers(identifiers)
+    }
+
+    override fun cancelAllTimers() {
+        generation++
+        activeTicketId = null
+        center.removeAllPendingNotificationRequests()
+        center.removeAllDeliveredNotifications()
+    }
+
+    private fun buildRequest(
+        identifier: String,
+        seconds: Double,
+        title: String,
+        body: String,
+    ): UNNotificationRequest {
+        val content = UNMutableNotificationContent().apply {
+            setTitle(title)
+            setBody(body)
+            setSound(UNNotificationSound.defaultSound)
+        }
         val trigger = UNTimeIntervalNotificationTrigger.triggerWithTimeInterval(
             timeInterval = seconds,
             repeats = false,
         )
-        val request = UNNotificationRequest.requestWithIdentifier(
-            identifier = notificationId,
+        return UNNotificationRequest.requestWithIdentifier(
+            identifier = identifier,
             content = content,
             trigger = trigger,
         )
-        center.addNotificationRequest(request) { _ -> }
     }
 
-    override fun updateProgress(remaining: String) {
-        // Esquema base iOS: no actualizamos una notificacion foreground en tiempo real.
-    }
-
-    override fun cancel() {
-        center.removePendingNotificationRequestsWithIdentifiers(listOf(notificationId))
-    }
+    private fun identifierPrefix(ticketId: Long): String = "parking-ticket-$ticketId"
 }
-
-@Composable
-actual fun rememberParkingNotificationService(ticketId: Long): ParkingNotificationService {
-    return remember(ticketId) { IosParkingNotificationService(ticketId) }
-}
-
