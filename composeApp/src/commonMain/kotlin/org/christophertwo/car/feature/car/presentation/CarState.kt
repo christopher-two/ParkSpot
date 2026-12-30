@@ -37,6 +37,7 @@ data class CarState(
     val note: String = "",
     // Hora límite opcional configurada desde el sheet inicial
     val parkUntil: LocalDateTime? = null,
+    val selectedTimerMinutes: Int? = null,
     val isSaving: Boolean = false,
     val saveSuccess: Boolean = false,
     val error: String? = null,

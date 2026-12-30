@@ -16,10 +16,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import compose.icons.FontAwesomeIcons
-import compose.icons.fontawesomeicons.Solid
-import compose.icons.fontawesomeicons.solid.Route
-import compose.icons.fontawesomeicons.solid.Walking
+import com.composables.icons.materialicons.MaterialIcons
+import com.composables.icons.materialicons.filled.Directions_walk
+import com.composables.icons.materialicons.filled.Route
 import org.christophertwo.car.feature.car.domain.model.UserLocation
 
 /**
@@ -56,7 +55,7 @@ fun UserCarInfoRow(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = FontAwesomeIcons.Solid.Walking,
+                    imageVector = MaterialIcons.Filled.Directions_walk,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier.size(20.dp),
@@ -73,7 +72,7 @@ fun UserCarInfoRow(
                 ),
             ) {
                 Icon(
-                    imageVector = FontAwesomeIcons.Solid.Route,
+                    imageVector = MaterialIcons.Filled.Route,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(16.dp),

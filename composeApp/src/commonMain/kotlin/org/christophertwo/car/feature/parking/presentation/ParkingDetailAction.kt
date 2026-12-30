@@ -6,6 +6,8 @@ sealed interface ParkingDetailAction {
     data object OnBack : ParkingDetailAction
     /** El usuario indica que ya no está aparcado aquí */
     data object OnMarkInactive : ParkingDetailAction
+    /** Reactiva este aparcamiento anterior para volver a usarlo */
+    data object OnReuseSpot : ParkingDetailAction
     /** Abre la ubicación en el mapa principal */
     data object OnShowLocationMap : ParkingDetailAction
     /** Abre el diálogo para configurar el tiempo límite */

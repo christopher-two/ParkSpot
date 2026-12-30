@@ -93,10 +93,10 @@ kotlin {
             implementation(libs.kotlinx.datetime)
 
             // Ui Utils
-            implementation(libs.material.icons.core)
+            implementation(libs.material.icons.cmp)
+            implementation(libs.material.icons.filled)
             implementation(libs.material.kolor)
             implementation(libs.qrose)
-            implementation(libs.font.awesome)
 
             // Coil3 — carga de imágenes
             implementation(libs.coil.compose)

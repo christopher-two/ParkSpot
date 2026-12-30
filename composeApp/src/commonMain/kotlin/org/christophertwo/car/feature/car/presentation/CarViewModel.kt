@@ -25,6 +25,8 @@ import org.christophertwo.car.feature.parking.domain.model.ParkingSpot
 import org.christophertwo.car.feature.parking.domain.usecase.GetAllParkingSpotsUseCase
 import org.christophertwo.car.feature.parking.domain.usecase.SaveParkingSpotUseCase
 import org.christophertwo.car.feature.parking.notification.ParkingNotificationService
+import org.christophertwo.car.feature.widget.ParkingWidgetCoordinator
+import org.christophertwo.car.feature.widget.ParkingWidgetService
 import kotlin.time.Duration.Companion.minutes
 
 class CarViewModel(
@@ -34,11 +36,15 @@ class CarViewModel(
     private val permissionsController: PermissionsController,
     private val navigationController: NavigationController,
     private val notificationService: ParkingNotificationService,
+    private val widgetService: ParkingWidgetService,
 ) : ViewModel() {
 
     companion object {
         private const val CENTER_EPSILON = 0.000001
+        private const val RECENT_MAP_SPOTS_LIMIT = 10
     }
+
+    private var pendingWidgetStartParking = false
 
     private val _state = MutableStateFlow(CarState())
     val state = _state
@@ -54,8 +60,20 @@ class CarViewModel(
             }
             viewModelScope.launch {
                 getAllParkingSpotsUseCase().collect { spots ->
-                    // Solo mostrar en el mapa los spots activos
-                    _state.update { it.copy(parkingSpots = spots.filter { s -> s.isActive }) }
+                    val activeSpots = spots.filter { s -> s.isActive }
+                    val recentSpots = spots.filter { s -> !s.isActive }.take(RECENT_MAP_SPOTS_LIMIT)
+                    // En el mapa se muestran los activos y los últimos aparcamientos guardados
+                    _state.update { it.copy(parkingSpots = activeSpots + recentSpots) }
+                    widgetService.syncActiveSpot(activeSpots.firstOrNull())
+                }
+            }
+            viewModelScope.launch {
+                ParkingWidgetCoordinator.startParkingPending.collect { pending ->
+                    if (pending) {
+                        pendingWidgetStartParking = true
+                        ParkingWidgetCoordinator.consumeStartParking()
+                        maybeStartParkingFromWidget()
+                    }
                 }
             }
             viewModelScope.launch {
@@ -90,6 +108,15 @@ class CarViewModel(
                     longitude = location.longitude,
                 )
             }
+            widgetService.updateUserLocation(location.latitude, location.longitude)
+            maybeStartParkingFromWidget()
+        }
+    }
+
+    private fun maybeStartParkingFromWidget() {
+        if (pendingWidgetStartParking && _state.value.locationReady) {
+            pendingWidgetStartParking = false
+            onAction(CarAction.OnParkHere)
         }
     }
 
@@ -136,6 +163,7 @@ class CarViewModel(
                     note = "",
                     photoPaths = emptyList(),
                     parkUntil = null,
+                    selectedTimerMinutes = null,
                 )
             }
             is CarAction.OnConfirmSpotSelection -> _state.update {
@@ -150,6 +178,7 @@ class CarViewModel(
                     note = "",
                     photoPaths = emptyList(),
                     parkUntil = null,
+                    selectedTimerMinutes = null,
                 )
             }
             is CarAction.OnZoomIn -> _state.update { it.copy(zoomLevel = minOf(it.zoomLevel + 1.0, 20.0)) }
@@ -170,9 +199,16 @@ class CarViewModel(
                 val parkUntil = kotlin.time.Clock.System.now()
                     .plus(action.minutes.minutes)
                     .toLocalDateTime(TimeZone.currentSystemDefault())
-                _state.update { it.copy(parkUntil = parkUntil) }
+                _state.update {
+                    it.copy(
+                        parkUntil = parkUntil,
+                        selectedTimerMinutes = action.minutes,
+                    )
+                }
             }
-            is CarAction.OnClearParkUntil -> _state.update { it.copy(parkUntil = null) }
+            is CarAction.OnClearParkUntil -> _state.update {
+                it.copy(parkUntil = null, selectedTimerMinutes = null)
+            }
         }
     }
 
@@ -219,6 +255,7 @@ class CarViewModel(
                         note = "",
                         photoPaths = emptyList(),
                         parkUntil = null,
+                        selectedTimerMinutes = null,
                     )
                 }
 

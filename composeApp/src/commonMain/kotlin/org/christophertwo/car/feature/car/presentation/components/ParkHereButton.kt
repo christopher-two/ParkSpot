@@ -17,9 +17,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import compose.icons.FontAwesomeIcons
-import compose.icons.fontawesomeicons.Solid
-import compose.icons.fontawesomeicons.solid.MapMarkerAlt
+import com.composables.icons.materialicons.MaterialIcons
+import com.composables.icons.materialicons.filled.Location_on
 
 /**
  * Botón principal de acción para confirmar el aparcamiento en el spot seleccionado.
@@ -53,7 +52,7 @@ fun ParkHereButton(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    imageVector = FontAwesomeIcons.Solid.MapMarkerAlt,
+                    imageVector = MaterialIcons.Filled.Location_on,
                     contentDescription = null,
                     modifier = Modifier.size(20.dp),
                 )

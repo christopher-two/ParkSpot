@@ -16,16 +16,20 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import org.christophertwo.car.core.common.AppTab
 import org.christophertwo.car.core.ui.CarLocateTheme
+import org.christophertwo.car.feature.navigation.navigator.HomeNavigator
 import org.christophertwo.car.feature.navigation.wrappers.HomeNavigationWrapper
+import org.koin.compose.koinInject
 
 @Composable
 fun HomeRoot(
     viewModel: HomeViewModel = viewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val homeNavigator: HomeNavigator = koinInject()
+    val currentTab = homeNavigator.currentTab
 
     HomeScreen(
-        state = state,
+        state = state.copy(selectedTab = currentTab),
         onAction = viewModel::onAction
     )
 }

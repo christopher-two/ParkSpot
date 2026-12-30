@@ -66,6 +66,17 @@ La app usa `MapLibre Compose` en código compartido para Android e iOS. No requi
 - Android requiere `compileSdk 37.2` o superior.
 - iOS requiere un deployment target de iOS 15.5 o superior.
 
+## Widget de inicio (Android)
+
+`ParkSpotWidgetProvider` es un único widget adaptable con variantes según el tamaño y el estado:
+
+- **Sin aparcamiento activo (acción rápida):** pulsa y ParkSpot se abre directamente para seleccionar el punto donde aparcaste.
+- **Compacto (2×1):** muestra el aparcamiento activo y el contador.
+- **Mediano (2×2):** añade la nota o la fecha de guardado y el botón para abrir el detalle.
+- **Grande (4×2 o mayor):** muestra una vista previa del mapa generada con MapLibre (marcador del coche y, si está disponible, tu última ubicación), la distancia aproximada y botones para abrir el mapa interactivo o el detalle.
+
+Limitaciones propias de los widgets de Android: el mapa del widget es una vista previa estática (no se puede hacer zoom ni arrastrar dentro del widget) y la ubicación del usuario solo se actualiza cuando la app sincroniza el estado; para navegar se abre el mapa interactivo de la app.
+
 ## Permisos Android relevantes
 
 Declarados en `androidapp/src/main/AndroidManifest.xml`:

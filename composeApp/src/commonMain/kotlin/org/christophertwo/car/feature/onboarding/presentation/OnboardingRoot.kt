@@ -20,11 +20,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import compose.icons.FontAwesomeIcons
-import compose.icons.fontawesomeicons.Solid
-import compose.icons.fontawesomeicons.solid.Car
-import compose.icons.fontawesomeicons.solid.MapMarkerAlt
-import compose.icons.fontawesomeicons.solid.Wifi
+import com.composables.icons.materialicons.MaterialIcons
+import com.composables.icons.materialicons.filled.Directions_car
+import com.composables.icons.materialicons.filled.Location_on
+import com.composables.icons.materialicons.filled.Wifi
 import kotlinx.coroutines.flow.distinctUntilChanged
 import org.christophertwo.car.core.ui.CarLocateTheme
 import org.christophertwo.car.feature.onboarding.presentation.components.OnboardingNavigationButtons
@@ -39,17 +38,17 @@ private data class OnboardingPage(
 
 private val pages = listOf(
     OnboardingPage(
-        icon = FontAwesomeIcons.Solid.Car,
+        icon = MaterialIcons.Filled.Directions_car,
         title = "Bienvenido a ParkSpot",
         description = "Nunca más olvides dónde aparcaste tu carro. Guarda la ubicación exacta con un solo toque.",
     ),
     OnboardingPage(
-        icon = FontAwesomeIcons.Solid.Wifi,
+        icon = MaterialIcons.Filled.Wifi,
         title = "100% sin internet",
         description = "Tus datos nunca salen de tu dispositivo. ParkSpot funciona completamente sin conexión a internet y no comparte nada con la nube.",
     ),
     OnboardingPage(
-        icon = FontAwesomeIcons.Solid.MapMarkerAlt,
+        icon = MaterialIcons.Filled.Location_on,
         title = "Cómo funciona",
         description = "Cuando aparques, abre la app y guarda tu ubicación. Añade fotos y notas. Consulta tu historial de aparcamientos cuando lo necesites.",
     ),

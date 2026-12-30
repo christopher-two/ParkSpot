@@ -16,16 +16,15 @@ coreSplashscreen = "1.2.0"
 junit = "4.13.2"
 kotlin = "2.5.0"
 material3 = "1.13.0"
+materialIconsComposables = "2.2.1"
 lifecycleRuntimeKtx = "2.11.1"
 composeBom = "2026.12.00"
 datastorePreferences = "1.3.0"
-fontAwesome = "1.1.1"
 kotlinxCoroutinesCore = "1.11.0"
 kotlinxDatetime = "0.9.1"
 kotlinxSerializationCore = "1.13.0"
 koin-bom = "4.2.2"
 koin-plugin = "1.3.0-Beta1"
-materialIconsCore = "1.7.3"
 multiplatform-nav3-ui = "1.2.0"
 compose-multiplatform-adaptive = "1.3.0"
 compose-multiplatform-lifecycle = "2.11.0"
@@ -84,10 +83,10 @@ kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinxCoroutinesCore" }
 
 # UI
-material-icons-core = { module = "org.jetbrains.compose.material:material-icons-core", version.ref = "materialIconsCore" }
+material-icons-cmp = { module = "com.composables:icons-material-icons-cmp", version.ref = "materialIconsComposables" }
+material-icons-filled = { module = "com.composables:icons-material-icons-filled-cmp", version.ref = "materialIconsComposables" }
 material-kolor = { group = "com.materialkolor", name = "material-kolor", version.ref = "material-kolor" }
 qrose = { group = "io.github.alexzhirkevich", name = "qrose", version.ref = "qrose" }
-font-awesome = { module = "br.com.devsrsouza.compose.icons:font-awesome", version.ref = "fontAwesome" }
 
 # Coil
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }

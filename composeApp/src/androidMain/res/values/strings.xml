@@ -1,4 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="widget_name">ParkSpot</string>
+    <string name="widget_description">Aparcamiento activo, cuenta atrás y vista del mapa del coche</string>
 
+    <string name="widget_quick_title">ParkSpot</string>
+    <string name="widget_quick_subtitle">¿Ya aparcaste?</string>
+    <string name="widget_quick_action">Aparcar aquí</string>
+
+    <string name="widget_timer_title">Aparcamiento activo</string>
+    <string name="widget_timer_open">Ver</string>
+
+    <string name="widget_map_title">Tu coche está aquí</string>
+    <string name="widget_map_open">Abrir mapa</string>
+    <string name="widget_map_detail">Detalle</string>
+    <string name="widget_map_attribution">© OpenFreeMap</string>
+    <string name="widget_map_hint">Toca para abrir el mapa</string>
+
+    <string name="widget_saved_at">Guardado el %1$s</string>
+    <string name="widget_until_time">Hasta las %1$s</string>
+    <string name="widget_no_timer">Sin límite de tiempo</string>
+    <string name="widget_timer_finished">Tiempo finalizado</string>
+    <string name="widget_distance">A %1$s de ti</string>
 </resources>

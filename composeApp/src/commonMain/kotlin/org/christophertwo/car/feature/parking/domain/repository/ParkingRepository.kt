@@ -15,4 +15,6 @@ interface ParkingRepository {
     suspend fun updateParkUntil(id: Long, parkUntil: LocalDateTime?)
     /** Desactiva todos los spots activos (al guardar uno nuevo) */
     suspend fun deactivateAllSpots()
+    /** Reactiva un spot anterior para reutilizarlo como aparcamiento actual */
+    suspend fun reactivateParkingSpot(id: Long, savedAt: LocalDateTime)
 }

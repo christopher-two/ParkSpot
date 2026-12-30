@@ -5,6 +5,8 @@ import org.christophertwo.car.feature.car.data.repository.AndroidLocationReposit
 import org.christophertwo.car.feature.car.domain.repository.LocationRepository
 import org.christophertwo.car.feature.parking.notification.AndroidParkingNotificationService
 import org.christophertwo.car.feature.parking.notification.ParkingNotificationService
+import org.christophertwo.car.feature.widget.AndroidParkingWidgetService
+import org.christophertwo.car.feature.widget.ParkingWidgetService
 import org.koin.android.ext.koin.androidApplication
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.Module
@@ -22,6 +24,9 @@ actual val AppModule: Module
         }
         single<ParkingNotificationService> {
             AndroidParkingNotificationService(appContext = androidApplication())
+        }
+        single<ParkingWidgetService> {
+            AndroidParkingWidgetService(appContext = androidApplication())
         }
     }
 

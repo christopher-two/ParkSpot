@@ -6,9 +6,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.LocationOn
+import com.composables.icons.materialicons.MaterialIcons
+import com.composables.icons.materialicons.filled.Add
+import com.composables.icons.materialicons.filled.Location_on
+import com.composables.icons.materialicons.filled.Remove
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -19,10 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import compose.icons.FontAwesomeIcons
-import compose.icons.fontawesomeicons.Solid
-import compose.icons.fontawesomeicons.solid.MapMarkerAlt
-import compose.icons.fontawesomeicons.solid.Minus
 
 @Composable
 fun MapOverlayControls(
@@ -43,19 +40,19 @@ fun MapOverlayControls(
             onClick = onCenterClick,
             modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surface),
         ) {
-            Icon(Icons.Default.LocationOn, contentDescription = "Centrar ubicación")
+            Icon(MaterialIcons.Filled.Location_on, contentDescription = "Centrar ubicación")
         }
         IconButton(
             onClick = onZoomInClick,
             modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surface),
         ) {
-            Icon(Icons.Default.Add, contentDescription = "Acercar")
+            Icon(MaterialIcons.Filled.Add, contentDescription = "Acercar")
         }
         IconButton(
             onClick = onZoomOutClick,
             modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surface),
         ) {
-            Icon(FontAwesomeIcons.Solid.Minus, contentDescription = "Alejar", modifier = Modifier.size(24.dp))
+            Icon(MaterialIcons.Filled.Remove, contentDescription = "Alejar", modifier = Modifier.size(24.dp))
         }
 
         // FAB principal — Aparcar aquí
@@ -65,7 +62,7 @@ fun MapOverlayControls(
             contentColor = MaterialTheme.colorScheme.onPrimary,
             icon = {
                 Icon(
-                    imageVector = FontAwesomeIcons.Solid.MapMarkerAlt,
+                    imageVector = MaterialIcons.Filled.Location_on,
                     contentDescription = null,
                     modifier = Modifier.size(20.dp),
                 )

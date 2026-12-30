@@ -18,6 +18,7 @@ import org.christophertwo.car.feature.navigation.controller.NavigationController
 import org.christophertwo.car.feature.parking.domain.model.ParkingSpot
 import org.christophertwo.car.feature.parking.domain.usecase.GetParkingSpotByIdUseCase
 import org.christophertwo.car.feature.parking.domain.usecase.MarkSpotInactiveUseCase
+import org.christophertwo.car.feature.parking.domain.usecase.ReuseParkingSpotUseCase
 import org.christophertwo.car.feature.parking.domain.usecase.UpdateParkUntilUseCase
 import org.christophertwo.car.feature.parking.notification.ParkingNotificationService
 
@@ -25,6 +26,7 @@ class ParkingDetailViewModel(
     private val getParkingSpotByIdUseCase: GetParkingSpotByIdUseCase,
     private val markSpotInactiveUseCase: MarkSpotInactiveUseCase,
     private val updateParkUntilUseCase: UpdateParkUntilUseCase,
+    private val reuseParkingSpotUseCase: ReuseParkingSpotUseCase,
     private val navigationController: NavigationController,
     private val notificationService: ParkingNotificationService,
 ) : ViewModel() {
@@ -132,6 +134,19 @@ class ParkingDetailViewModel(
                     scheduledEndTimeMillis = null
                     markSpotInactiveUseCase(id)
                     navigationController.backInTab()
+                }
+            }
+
+            is ParkingDetailAction.OnReuseSpot -> {
+                val id = _state.value.spot?.id ?: return
+                viewModelScope.launch {
+                    timerJob?.cancel()
+                    notificationService.cancelAllTimers()
+                    scheduledTicketId = null
+                    scheduledEndTimeMillis = null
+                    val now = kotlin.time.Clock.System.now()
+                        .toLocalDateTime(TimeZone.currentSystemDefault())
+                    reuseParkingSpotUseCase(id, now)
                 }
             }
 

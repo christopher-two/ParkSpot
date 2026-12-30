@@ -9,8 +9,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.LocationOn
+import com.composables.icons.materialicons.MaterialIcons
+import com.composables.icons.materialicons.filled.Location_on
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -113,7 +113,7 @@ fun SpotLocationMapSheet(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = Icons.Default.LocationOn,
+                            imageVector = MaterialIcons.Filled.Location_on,
                             contentDescription = "Aparcamiento",
                             tint = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.size(32.dp),

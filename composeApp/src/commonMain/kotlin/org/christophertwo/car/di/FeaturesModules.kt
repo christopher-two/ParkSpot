@@ -39,6 +39,7 @@ import org.christophertwo.car.feature.parking.domain.usecase.GetAllParkingSpotsU
 import org.christophertwo.car.feature.parking.domain.usecase.GetOnboardingStatusUseCase
 import org.christophertwo.car.feature.parking.domain.usecase.GetParkingSpotByIdUseCase
 import org.christophertwo.car.feature.parking.domain.usecase.MarkSpotInactiveUseCase
+import org.christophertwo.car.feature.parking.domain.usecase.ReuseParkingSpotUseCase
 import org.christophertwo.car.feature.parking.domain.usecase.UpdateParkUntilUseCase
 import org.christophertwo.car.feature.parking.domain.usecase.SaveParkingSpotUseCase
 import org.koin.compose.viewmodel.koinViewModel
@@ -86,6 +87,7 @@ val ParkingDataModule: Module
         factory<DeleteParkingSpotUseCase>()
         factory<MarkSpotInactiveUseCase>()
         factory<UpdateParkUntilUseCase>()
+        factory<ReuseParkingSpotUseCase>()
         factory<GetOnboardingStatusUseCase>()
         factory<CompleteOnboardingUseCase>()
     }

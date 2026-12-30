@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package org.christophertwo.car.feature.parking.presentation
 
 import androidx.compose.foundation.background
@@ -19,24 +21,38 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.foundation.shape.CircleShape
+import com.composables.icons.materialicons.MaterialIcons
+import com.composables.icons.materialicons.filled.Arrow_back
+import com.composables.icons.materialicons.filled.Calendar_today
+import com.composables.icons.materialicons.filled.Cancel
+import com.composables.icons.materialicons.filled.Close
+import com.composables.icons.materialicons.filled.History
+import com.composables.icons.materialicons.filled.Location_on
+import com.composables.icons.materialicons.filled.Photo_camera
+import com.composables.icons.materialicons.filled.Schedule
+import com.composables.icons.materialicons.filled.Sticky_note_2
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ButtonGroup
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,24 +62,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
-import compose.icons.FontAwesomeIcons
-import compose.icons.fontawesomeicons.Regular
-import compose.icons.fontawesomeicons.Solid
-import compose.icons.fontawesomeicons.regular.StickyNote
-import compose.icons.fontawesomeicons.solid.ArrowLeft
-import compose.icons.fontawesomeicons.solid.Calendar
-import compose.icons.fontawesomeicons.solid.Clock
-import compose.icons.fontawesomeicons.solid.MapMarkerAlt
-import compose.icons.fontawesomeicons.solid.TimesCircle
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
@@ -97,67 +105,129 @@ fun ParkingDetailScreen(
     permissionHandler: org.christophertwo.car.core.permissions.PermissionHandler,
 ) {
     var expandedImagePath by remember { mutableStateOf<String?>(null) }
+    val spot = state.spot
 
-    when {
-        state.isLoading -> {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
-        }
-
-        state.spot == null -> {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(
-                    text = "Aparcamiento no encontrado",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-
-        else -> {
-            ParkingDetailContent(
-                spot = state.spot,
-                remainingSeconds = state.remainingSeconds,
-                onAction = onAction,
-                onPhotoClick = { expandedImagePath = it },
-            )
-
-            // Diálogo picker de hora límite
-            if (state.showParkUntilPicker) {
-                ParkUntilPickerDialog(
-                    initialHours = state.pickerHours,
-                    initialMinutes = state.pickerMinutes,
-                    onHoursChanged = { onAction(ParkingDetailAction.OnPickerHoursChanged(it)) },
-                    onMinutesChanged = { onAction(ParkingDetailAction.OnPickerMinutesChanged(it)) },
-                    onConfirm = {
-                        val now = kotlin.time.Clock.System.now()
-                            .toLocalDateTime(TimeZone.currentSystemDefault())
-                        val parkUntil = LocalDateTime(
-                            now.year,
-                            now.month,
-                            now.day,
-                            state.pickerHours.coerceIn(0, 23),
-                            state.pickerMinutes.coerceIn(0, 59),
-                            0,
-                            0,
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.surface,
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = "Detalle del aparcamiento",
+                        fontWeight = FontWeight.Bold,
+                    )
+                },
+                navigationIcon = {
+                    FilledTonalIconButton(
+                        onClick = { onAction(ParkingDetailAction.OnBack) },
+                        shapes = IconButtonDefaults.shapes(),
+                    ) {
+                        Icon(
+                            imageVector = MaterialIcons.Filled.Arrow_back,
+                            contentDescription = "Volver",
+                            modifier = Modifier.size(20.dp),
                         )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                ),
+            )
+        },
+    ) { innerPadding ->
+        val contentModifier = Modifier
+            .fillMaxSize()
+            .padding(innerPadding)
 
-                        permissionHandler.requestPostNotificationsPermission {
-                            onAction(ParkingDetailAction.OnSaveParkUntil(parkUntil))
-                        }
-                    },
-                    onDismiss = { onAction(ParkingDetailAction.OnDismissParkUntilPicker) },
-                )
+        when {
+            state.isLoading -> {
+                Box(modifier = contentModifier, contentAlignment = Alignment.Center) {
+                    LoadingIndicator(
+                        modifier = Modifier.size(56.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
             }
 
-            if (expandedImagePath != null) {
-                PhotoZoomDialog(
-                    imagePath = expandedImagePath!!,
-                    onDismiss = { expandedImagePath = null },
+            spot == null -> {
+                Box(modifier = contentModifier, contentAlignment = Alignment.Center) {
+                    NotFoundState()
+                }
+            }
+
+            else -> {
+                ParkingDetailContent(
+                    spot = spot,
+                    remainingSeconds = state.remainingSeconds,
+                    onAction = onAction,
+                    onPhotoClick = { expandedImagePath = it },
+                    modifier = contentModifier,
+                )
+
+                if (state.showParkUntilPicker) {
+                    ParkUntilPickerDialog(
+                        initialHours = state.pickerHours,
+                        initialMinutes = state.pickerMinutes,
+                        onHoursChanged = { onAction(ParkingDetailAction.OnPickerHoursChanged(it)) },
+                        onMinutesChanged = { onAction(ParkingDetailAction.OnPickerMinutesChanged(it)) },
+                        onConfirm = {
+                            val now = kotlin.time.Clock.System.now()
+                                .toLocalDateTime(TimeZone.currentSystemDefault())
+                            val parkUntil = LocalDateTime(
+                                now.year,
+                                now.month,
+                                now.day,
+                                state.pickerHours.coerceIn(0, 23),
+                                state.pickerMinutes.coerceIn(0, 59),
+                                0,
+                                0,
+                            )
+
+                            permissionHandler.requestPostNotificationsPermission {
+                                onAction(ParkingDetailAction.OnSaveParkUntil(parkUntil))
+                            }
+                        },
+                        onDismiss = { onAction(ParkingDetailAction.OnDismissParkUntilPicker) },
+                    )
+                }
+
+                if (expandedImagePath != null) {
+                    PhotoZoomDialog(
+                        imagePath = expandedImagePath!!,
+                        onDismiss = { expandedImagePath = null },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NotFoundState() {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Surface(
+            shape = MaterialShapes.Cookie9Sided.toShape(),
+            color = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.size(84.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = MaterialIcons.Filled.Location_on,
+                    contentDescription = null,
+                    modifier = Modifier.size(38.dp),
                 )
             }
         }
+        Text(
+            text = "Aparcamiento no encontrado",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -171,10 +241,9 @@ private fun ParkingDetailContent(
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        // Timer card (si hay parkUntil activo)
         if (remainingSeconds != null || spot.parkUntil != null) {
             item {
                 TimerCard(
@@ -184,222 +253,79 @@ private fun ParkingDetailContent(
                     onClearTimer = { onAction(ParkingDetailAction.OnClearParkUntil) },
                 )
             }
-        }
-
-        // Coordenadas — clickeable para abrir mapa
-        item {
-            ElevatedCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onAction(ParkingDetailAction.OnShowLocationMap) },
-                shape = MaterialTheme.shapes.large,
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = FontAwesomeIcons.Solid.MapMarkerAlt,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = "Ubicación exacta",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                        Icon(
-                            imageVector = Icons.Default.LocationOn,
-                            contentDescription = "Ver en mapa",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        text = "Latitud: ${spot.latitude.format(7)}",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "Longitud: ${spot.longitude.format(7)}",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = "Toca para ver en el mapa →",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-            }
-        }
-
-        // Timer — botón para configurar si no hay uno
-        if (remainingSeconds == null && spot.parkUntil == null) {
+        } else {
             item {
-                OutlinedButton(
+                ConfigureTimerButton(
                     onClick = { onAction(ParkingDetailAction.OnShowParkUntilPicker) },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Icon(
-                        imageVector = FontAwesomeIcons.Solid.Clock,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text("Configurar tiempo límite")
-                }
+                )
             }
         }
 
-        // Fecha y hora
         item {
-            ElevatedCard(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(24.dp),
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = FontAwesomeIcons.Solid.Calendar,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.secondary,
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = "Fecha",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = "${spot.savedAt.day.toString().padStart(2, '0')}/" +
-                                    "${spot.savedAt.month.number.toString().padStart(2, '0')}/" +
-                                    "${spot.savedAt.year}",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = FontAwesomeIcons.Solid.Clock,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.secondary,
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = "Hora",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = "${spot.savedAt.hour.toString().padStart(2, '0')}:" +
-                                    spot.savedAt.minute.toString().padStart(2, '0'),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                }
-            }
+            LocationCard(
+                spot = spot,
+                onClick = { onAction(ParkingDetailAction.OnShowLocationMap) },
+            )
         }
 
-        // Nota
+        item {
+            DateTimeCard(spot = spot)
+        }
+
         if (spot.note.isNotBlank()) {
             item {
-                ElevatedCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = FontAwesomeIcons.Regular.StickyNote,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                                tint = MaterialTheme.colorScheme.tertiary,
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text("Nota", style = MaterialTheme.typography.titleMedium)
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Text(text = spot.note, style = MaterialTheme.typography.bodyLarge)
-                    }
-                }
+                NoteCard(note = spot.note)
             }
         }
 
-        // Fotos
         if (spot.photoPaths.isNotEmpty()) {
             item {
-                Column {
-                    Text(
-                        text = "Fotos (${spot.photoPaths.size})",
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        itemsIndexed(spot.photoPaths) { _, path ->
-                            OutlinedCard(
-                                modifier = Modifier.size(120.dp),
-                                shape = MaterialTheme.shapes.medium
-                            ) {
-                                AsyncImage(
-                                    model = toImageModel(path),
-                                    contentDescription = "Foto del aparcamiento",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .clip(MaterialTheme.shapes.medium)
-                                        .clickable { onPhotoClick(path) },
-                                )
-                            }
-                        }
-                    }
-                }
+                PhotosSection(
+                    photoPaths = spot.photoPaths,
+                    onPhotoClick = onPhotoClick,
+                )
             }
         }
 
-        // Botón "Ya no estoy aquí"
         if (spot.isActive) {
             item {
-                Spacer(Modifier.height(8.dp))
-                Button(
+                MarkInactiveButton(
                     onClick = { onAction(ParkingDetailAction.OnMarkInactive) },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                    ),
-                ) {
-                    Icon(
-                        imageVector = FontAwesomeIcons.Solid.TimesCircle,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text("Ya no estoy aquí")
-                }
+                )
+            }
+        } else {
+            item {
+                ReuseSpotButton(
+                    onClick = { onAction(ParkingDetailAction.OnReuseSpot) },
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun ConfigureTimerButton(
+    onClick: () -> Unit,
+) {
+    FilledTonalButton(
+        onClick = onClick,
+        shapes = ButtonDefaults.shapes(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(ButtonDefaults.LargeContainerHeight),
+        contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.LargeContainerHeight),
+    ) {
+        Icon(
+            imageVector = MaterialIcons.Filled.Schedule,
+            contentDescription = null,
+            modifier = Modifier.size(ButtonDefaults.LargeIconSize),
+        )
+        Spacer(Modifier.width(ButtonDefaults.LargeIconSpacing))
+        Text(
+            text = "Configurar tiempo límite",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
     }
 }
 
@@ -410,79 +336,436 @@ private fun TimerCard(
     onSetTimer: () -> Unit,
     onClearTimer: () -> Unit,
 ) {
-    ElevatedCard(
+    val isExpired = remainingSeconds != null && remainingSeconds <= 0L
+    val isWarning = remainingSeconds != null && remainingSeconds in 1L..300L
+    val accentContainer = when {
+        isExpired || isWarning -> MaterialTheme.colorScheme.errorContainer
+        else -> MaterialTheme.colorScheme.tertiaryContainer
+    }
+    val accentContent = when {
+        isExpired || isWarning -> MaterialTheme.colorScheme.onErrorContainer
+        else -> MaterialTheme.colorScheme.onTertiaryContainer
+    }
+
+    Surface(
+        shape = MaterialTheme.shapes.largeIncreased,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        tonalElevation = 1.dp,
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = FontAwesomeIcons.Solid.Clock,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                        tint = if (remainingSeconds != null && remainingSeconds <= 300L)
-                            MaterialTheme.colorScheme.error
-                        else MaterialTheme.colorScheme.primary,
-                    )
-                    Spacer(Modifier.width(8.dp))
+                Surface(
+                    shape = MaterialShapes.Cookie4Sided.toShape(),
+                    color = accentContainer,
+                    contentColor = accentContent,
+                    modifier = Modifier.size(44.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = MaterialIcons.Filled.Schedule,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Tiempo de aparcamiento",
                         style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
                     )
-                }
-                IconButton(onClick = onClearTimer, modifier = Modifier.size(32.dp)) {
-                    Icon(
-                        imageVector = FontAwesomeIcons.Solid.TimesCircle,
-                        contentDescription = "Eliminar timer",
-                        modifier = Modifier.size(16.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    spot.parkUntil?.let { until ->
+                        Text(
+                            text = "Hasta las ${formatTime(until)}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
-            Spacer(Modifier.height(8.dp))
 
             if (remainingSeconds != null) {
-                val h = remainingSeconds / 3600
-                val m = (remainingSeconds % 3600) / 60
-                val s = remainingSeconds % 60
-                val isExpired = remainingSeconds <= 0L
-                val isWarning = remainingSeconds in 1..300
-
+                val hours = remainingSeconds / 3600
+                val minutes = (remainingSeconds % 3600) / 60
+                val seconds = remainingSeconds % 60
                 Text(
-                    text = if (isExpired) "¡Tiempo expirado!" else
-                        "${h.toString().padStart(2, '0')}:${
-                            m.toString().padStart(2, '0')
-                        }:${s.toString().padStart(2, '0')}",
+                    text = if (isExpired) {
+                        "¡Tiempo expirado!"
+                    } else {
+                        "${hours.toString().padStart(2, '0')}:${
+                            minutes.toString().padStart(2, '0')
+                        }:${seconds.toString().padStart(2, '0')}"
+                    },
                     style = MaterialTheme.typography.displaySmall,
+                    fontWeight = FontWeight.Bold,
                     color = when {
-                        isExpired -> MaterialTheme.colorScheme.error
-                        isWarning -> MaterialTheme.colorScheme.error
+                        isExpired || isWarning -> MaterialTheme.colorScheme.error
                         else -> MaterialTheme.colorScheme.onSurface
                     },
                 )
             }
 
-            spot.parkUntil?.let { until ->
-                Spacer(Modifier.height(4.dp))
+            ButtonGroup(
+                overflowIndicator = { menuState ->
+                    ButtonGroupDefaults.OverflowIndicator(menuState)
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                clickableItem(
+                    onClick = onSetTimer,
+                    label = "Cambiar hora",
+                    icon = {
+                        Icon(
+                            imageVector = MaterialIcons.Filled.Schedule,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
+                    weight = 1f,
+                )
+                clickableItem(
+                    onClick = onClearTimer,
+                    label = "Quitar",
+                    icon = {
+                        Icon(
+                            imageVector = MaterialIcons.Filled.Close,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
+                    weight = 1f,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LocationCard(
+    spot: ParkingSpot,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.largeIncreased,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        tonalElevation = 1.dp,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Surface(
+                shape = MaterialShapes.Cookie4Sided.toShape(),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(52.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = MaterialIcons.Filled.Location_on,
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
                 Text(
-                    text = "Hasta las ${
-                        until.hour.toString().padStart(2, '0')
-                    }:${until.minute.toString().padStart(2, '0')}",
+                    text = "Ubicación exacta",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = "Latitud: ${spot.latitude.format(7)}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Text(
+                    text = "Longitud: ${spot.longitude.format(7)}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = "Toca para ver en el mapa",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold,
+                )
             }
-
-            Spacer(Modifier.height(8.dp))
-            TextButton(onClick = onSetTimer) {
-                Text("Cambiar hora límite")
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.size(40.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = MaterialIcons.Filled.Location_on,
+                        contentDescription = "Ver en mapa",
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun DateTimeCard(spot: ParkingSpot) {
+    Surface(
+        shape = MaterialTheme.shapes.largeIncreased,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        tonalElevation = 1.dp,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            DateInfoItem(
+                icon = MaterialIcons.Filled.Calendar_today,
+                label = "Fecha",
+                value = "${spot.savedAt.day.toString().padStart(2, '0')}/" +
+                    "${spot.savedAt.month.number.toString().padStart(2, '0')}/" +
+                    "${spot.savedAt.year}",
+                modifier = Modifier.weight(1f),
+            )
+            DateInfoItem(
+                icon = MaterialIcons.Filled.Schedule,
+                label = "Hora",
+                value = formatTime(spot.savedAt),
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun DateInfoItem(
+    icon: ImageVector,
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.size(32.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+@Composable
+private fun NoteCard(note: String) {
+    Surface(
+        shape = MaterialTheme.shapes.largeIncreased,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        tonalElevation = 1.dp,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Surface(
+                    shape = MaterialShapes.Cookie4Sided.toShape(),
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = MaterialIcons.Filled.Sticky_note_2,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+                Text(
+                    text = "Nota",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Text(
+                text = note,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PhotosSection(
+    photoPaths: List<String>,
+    onPhotoClick: (String) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(30.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = MaterialIcons.Filled.Photo_camera,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+            Text(
+                text = "Fotos",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+            )
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            ) {
+                Text(
+                    text = photoPaths.size.toString(),
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
+        }
+
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            itemsIndexed(photoPaths) { _, path ->
+                Surface(
+                    onClick = { onPhotoClick(path) },
+                    shape = MaterialTheme.shapes.largeIncreased,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    tonalElevation = 1.dp,
+                    modifier = Modifier.size(120.dp),
+                ) {
+                    AsyncImage(
+                        model = toImageModel(path),
+                        contentDescription = "Foto del aparcamiento",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReuseSpotButton(
+    onClick: () -> Unit,
+) {
+    Button(
+        onClick = onClick,
+        shapes = ButtonDefaults.shapes(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(ButtonDefaults.LargeContainerHeight),
+        contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.LargeContainerHeight),
+    ) {
+        Icon(
+            imageVector = MaterialIcons.Filled.History,
+            contentDescription = null,
+            modifier = Modifier.size(ButtonDefaults.LargeIconSize),
+        )
+        Spacer(Modifier.width(ButtonDefaults.LargeIconSpacing))
+        Text(
+            text = "Reutilizar este aparcamiento",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+}
+
+@Composable
+private fun MarkInactiveButton(
+    onClick: () -> Unit,
+) {
+    Button(
+        onClick = onClick,
+        shapes = ButtonDefaults.shapes(),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(ButtonDefaults.LargeContainerHeight),
+        contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.LargeContainerHeight),
+    ) {
+        Icon(
+            imageVector = MaterialIcons.Filled.Cancel,
+            contentDescription = null,
+            modifier = Modifier.size(ButtonDefaults.LargeIconSize),
+        )
+        Spacer(Modifier.width(ButtonDefaults.LargeIconSpacing))
+        Text(
+            text = "Ya no estoy aquí",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
     }
 }
 
@@ -497,9 +780,15 @@ private fun ParkUntilPickerDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("¿Hasta qué hora?") },
+        title = {
+            Text(
+                text = "¿Hasta qué hora?",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+            )
+        },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
                 Text(
                     text = "Selecciona la hora hasta la que estarás aparcado.",
                     style = MaterialTheme.typography.bodyMedium,
@@ -507,81 +796,131 @@ private fun ParkUntilPickerDialog(
                 )
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalAlignment = Alignment.Top,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    // Horas
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                    TimeUnitSelector(
+                        label = "Horas",
+                        value = initialHours.toString().padStart(2, '0'),
+                        onDecrease = { onHoursChanged((initialHours - 1).coerceIn(0, 23)) },
+                        onIncrease = { onHoursChanged((initialHours + 1).coerceIn(0, 23)) },
                         modifier = Modifier.weight(1f),
-                    ) {
-                        Text("Horas", style = MaterialTheme.typography.labelMedium)
-                        Spacer(Modifier.height(4.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(
-                                onClick = { onHoursChanged((initialHours - 1).coerceIn(0, 23)) },
-                                contentPadding = PaddingValues(4.dp),
-                            ) { Text("−") }
-                            Text(
-                                text = initialHours.toString().padStart(2, '0'),
-                                style = MaterialTheme.typography.headlineMedium,
-                                modifier = Modifier.width(48.dp),
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            )
-                            TextButton(
-                                onClick = { onHoursChanged((initialHours + 1).coerceIn(0, 23)) },
-                                contentPadding = PaddingValues(4.dp),
-                            ) { Text("+") }
-                        }
-                    }
-
-                    Text(":", style = MaterialTheme.typography.headlineMedium)
-
-                    // Minutos (0, 15, 30, 45)
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                    )
+                    TimeUnitSelector(
+                        label = "Minutos",
+                        value = initialMinutes.toString().padStart(2, '0'),
+                        onDecrease = {
+                            val options = listOf(0, 15, 30, 45)
+                            val idx = options.indexOf(initialMinutes).coerceAtLeast(0)
+                            onMinutesChanged(options[if (idx == 0) options.lastIndex else idx - 1])
+                        },
+                        onIncrease = {
+                            val options = listOf(0, 15, 30, 45)
+                            val idx = options.indexOf(initialMinutes).coerceAtLeast(0)
+                            onMinutesChanged(options[if (idx == options.lastIndex) 0 else idx + 1])
+                        },
                         modifier = Modifier.weight(1f),
-                    ) {
-                        Text("Minutos", style = MaterialTheme.typography.labelMedium)
-                        Spacer(Modifier.height(4.dp))
-                        val minuteOptions = listOf(0, 15, 30, 45)
-                        val currentIdx = minuteOptions.indexOf(initialMinutes).coerceAtLeast(0)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(
-                                onClick = {
-                                    val prev = if (currentIdx == 0) minuteOptions.last()
-                                    else minuteOptions[currentIdx - 1]
-                                    onMinutesChanged(prev)
-                                },
-                                contentPadding = PaddingValues(4.dp),
-                            ) { Text("−") }
-                            Text(
-                                text = initialMinutes.toString().padStart(2, '0'),
-                                style = MaterialTheme.typography.headlineMedium,
-                                modifier = Modifier.width(48.dp),
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            )
-                            TextButton(
-                                onClick = {
-                                    val next =
-                                        if (currentIdx == minuteOptions.lastIndex) minuteOptions.first()
-                                        else minuteOptions[currentIdx + 1]
-                                    onMinutesChanged(next)
-                                },
-                                contentPadding = PaddingValues(4.dp),
-                            ) { Text("+") }
-                        }
-                    }
+                    )
                 }
             }
         },
         confirmButton = {
-            Button(onClick = onConfirm) { Text("Guardar") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancelar") }
+            ButtonGroup(
+                overflowIndicator = { menuState ->
+                    ButtonGroupDefaults.OverflowIndicator(menuState)
+                },
+            ) {
+                clickableItem(
+                    onClick = onDismiss,
+                    label = "Cancelar",
+                )
+                clickableItem(
+                    onClick = onConfirm,
+                    label = "Guardar",
+                )
+            }
         },
     )
+}
+
+@Composable
+private fun TimeUnitSelector(
+    label: String,
+    value: String,
+    onDecrease: () -> Unit,
+    onIncrease: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+        )
+        ButtonGroup(
+            overflowIndicator = { menuState ->
+                ButtonGroupDefaults.OverflowIndicator(menuState)
+            },
+        ) {
+            customItem(
+                buttonGroupContent = {
+                    FilledTonalIconButton(
+                        onClick = onDecrease,
+                        shapes = IconButtonDefaults.shapes(),
+                    ) {
+                        Text(
+                            text = "−",
+                            style = MaterialTheme.typography.titleLarge,
+                        )
+                    }
+                },
+                menuContent = { menuState ->
+                    DropdownMenuItem(
+                        text = { Text("Disminuir") },
+                        onClick = {
+                            onDecrease()
+                            menuState.dismiss()
+                        },
+                        shape = MaterialTheme.shapes.medium,
+                    )
+                },
+            )
+            customItem(
+                buttonGroupContent = {
+                    FilledTonalIconButton(
+                        onClick = onIncrease,
+                        shapes = IconButtonDefaults.shapes(),
+                    ) {
+                        Text(
+                            text = "+",
+                            style = MaterialTheme.typography.titleLarge,
+                        )
+                    }
+                },
+                menuContent = { menuState ->
+                    DropdownMenuItem(
+                        text = { Text("Aumentar") },
+                        onClick = {
+                            onIncrease()
+                            menuState.dismiss()
+                        },
+                        shape = MaterialTheme.shapes.medium,
+                    )
+                },
+            )
+        }
+    }
 }
 
 @Composable
@@ -621,20 +960,28 @@ private fun PhotoZoomDialog(
                     .transformable(transformableState),
             )
 
-            IconButton(
+            FilledIconButton(
                 onClick = onDismiss,
+                shapes = IconButtonDefaults.shapes(),
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = Color.Black.copy(alpha = 0.55f),
+                    contentColor = Color.White,
+                ),
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(12.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Default.Close,
+                    imageVector = MaterialIcons.Filled.Close,
                     contentDescription = "Cerrar",
-                    tint = Color.White,
                 )
             }
         }
     }
+}
+
+private fun formatTime(until: LocalDateTime): String {
+    return "${until.hour.toString().padStart(2, '0')}:${until.minute.toString().padStart(2, '0')}"
 }
 
 private fun toImageModel(path: String): String {
