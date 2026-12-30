@@ -8,7 +8,7 @@
 
     <application>
         <receiver
-            android:name="org.christophertwo.car.feature.widget.ParkSpotWidgetProvider"
+            android:name="org.christophertwo.car.feature.parking.data.widget.ParkSpotWidgetProvider"
             android:exported="true"
             android:label="@string/widget_name">
             <intent-filter>

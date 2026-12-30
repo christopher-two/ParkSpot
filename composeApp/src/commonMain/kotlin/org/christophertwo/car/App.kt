@@ -2,20 +2,20 @@ package org.christophertwo.car
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.map
-import org.christophertwo.car.core.common.AppTab
-import org.christophertwo.car.core.common.RouteHome
+import org.christophertwo.car.core.navigation.model.AppTab
+import org.christophertwo.car.core.navigation.route.RouteHome
 import org.christophertwo.car.core.ui.CarLocateTheme
 import org.christophertwo.car.di.FeaturesModules
-import org.christophertwo.car.feature.navigation.controller.NavigationController
-import org.christophertwo.car.feature.navigation.wrappers.RootNavigationWrapper
-import org.christophertwo.car.feature.parking.domain.usecase.GetOnboardingStatusUseCase
+import org.christophertwo.car.core.navigation.controller.NavigationController
+import org.christophertwo.car.core.navigation.wrappers.RootNavigationWrapper
+import org.christophertwo.car.feature.onboarding.domain.usecase.GetOnboardingStatusUseCase
 import org.koin.compose.KoinApplication
 import org.koin.compose.koinInject
 import org.koin.dsl.koinConfiguration
+import androidx.compose.runtime.getValue
 
 @Composable
 @Preview

@@ -11,12 +11,12 @@ import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import dev.icerock.moko.permissions.PermissionsController
 import org.christophertwo.car.App
-import org.christophertwo.car.core.common.AppTab
-import org.christophertwo.car.feature.map.presentation.MapFocusCoordinator
-import org.christophertwo.car.feature.navigation.controller.NavigationController
-import org.christophertwo.car.feature.parking.notification.ParkingNotificationDeepLink
-import org.christophertwo.car.feature.widget.ParkingWidgetCoordinator
-import org.christophertwo.car.feature.widget.ParkingWidgetDeepLink
+import org.christophertwo.car.core.navigation.model.AppTab
+import org.christophertwo.car.core.navigation.coordinator.MapFocusCoordinator
+import org.christophertwo.car.core.navigation.controller.NavigationController
+import org.christophertwo.car.core.navigation.deep_link.ParkingNotificationDeepLink
+import org.christophertwo.car.core.navigation.coordinator.ParkingWidgetCoordinator
+import org.christophertwo.car.core.navigation.deep_link.ParkingWidgetDeepLink
 import org.koin.android.ext.android.inject
 
 class MainActivity : ComponentActivity() {

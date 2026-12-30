@@ -35,7 +35,7 @@
         </activity>
 
         <service
-            android:name="org.christophertwo.car.feature.parking.notification.ParkingForegroundService"
+            android:name="org.christophertwo.car.feature.parking.data.notification.ParkingForegroundService"
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="specialUse">
@@ -45,7 +45,7 @@
         </service>
 
         <receiver
-            android:name="org.christophertwo.car.feature.parking.notification.ParkingTimerAlarmReceiver"
+            android:name="org.christophertwo.car.feature.parking.data.notification.ParkingTimerAlarmReceiver"
             android:exported="false" />
 
         <provider

@@ -1,17 +1,15 @@
 package org.christophertwo.car
 
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.window.ComposeUIViewController
-import org.christophertwo.car.feature.parking.notification.consumeIosNotificationTicketId
-import org.christophertwo.car.feature.parking.notification.installIosParkingNotificationDelegate
-import org.christophertwo.car.feature.parking.notification.iosNotificationTicketId
+import org.christophertwo.car.feature.parking.data.notification.IosParkingNotificationDelegate
+import androidx.compose.runtime.getValue
 
 fun MainViewController() = ComposeUIViewController {
-    installIosParkingNotificationDelegate()
-    val openTicketId by iosNotificationTicketId.collectAsState()
+    IosParkingNotificationDelegate.install()
+    val openTicketId by IosParkingNotificationDelegate.notificationTicketId.collectAsState()
     App(
         openTicketId = openTicketId,
-        onTicketIntentConsumed = ::consumeIosNotificationTicketId,
+        onTicketIntentConsumed = IosParkingNotificationDelegate::consumeTicketId,
     )
 }
